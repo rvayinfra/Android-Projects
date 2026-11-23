@@ -1,0 +1,12 @@
+<layout xmlns:android="http://schemas.android.com/apk/res/android">
+    <data>
+        <variable
+            name="recyclerData"
+            type="com.example.mapapplication.model.childitems.RecyclerData" />
+    </data>
+    <TextView
+        android:id="@+id/name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        />
+</layout>

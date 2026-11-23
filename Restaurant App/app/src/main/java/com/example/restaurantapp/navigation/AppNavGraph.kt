@@ -1,0 +1,231 @@
+package com.example.restaurantapp.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import androidx.navigation.navigation
+import com.example.restaurantapp.ui.screens.HomeScreen
+import com.example.restaurantapp.ui.screens.LoginScreen
+import com.example.restaurantapp.ui.screens.MenuDetailsScreen
+import com.example.restaurantapp.ui.screens.MenuHomeScreen
+import com.example.restaurantapp.ui.screens.BillingScreen
+import com.example.restaurantapp.ui.screens.ProfileScreen
+import com.example.restaurantapp.utils.enums.MenuScreenMode
+import com.example.restaurantapp.viewmodel.HomeViewModel
+import com.example.restaurantapp.viewmodel.LoginViewModel
+import com.example.restaurantapp.viewmodel.MenuDetailsViewModel
+import com.example.restaurantapp.viewmodel.MenuHomeViewModel
+import com.example.restaurantapp.viewmodel.ProfileViewModel
+
+
+@Composable
+fun AppNavGraph(navController: NavHostController) {
+
+    NavHost(
+        navController = navController,
+        startDestination = Screen.Login.route
+    ) {
+
+        composable(Screen.Login.route) {
+            val viewModel: LoginViewModel = hiltViewModel()
+            LoginScreen(
+                onLoginSuccess = {
+                    navController.navigate("mainRoot") {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                    }
+                },
+                viewModel = viewModel
+            )
+        }
+
+        // ✅ NESTED GRAPH (not NavHost)
+        navigation(
+            startDestination = Screen.Home.route,
+            route = "mainRoot"
+        ) {
+            composable(Screen.Home.route) {
+                MainScaffold(navController) {
+                    HomeScreen(navController)
+                }
+            }
+
+            composable(Screen.MenuHome.route) { backStackEntry ->
+                val viewModel: MenuHomeViewModel = hiltViewModel()
+                val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
+                val readOnly = backStackEntry.arguments?.getBoolean("readonly") ?: false
+
+                MainScaffold(navController) {
+                    MenuHomeScreen(navController, viewModel, businessId, readOnly)
+                }
+            }
+
+            composable(
+                route = Screen.MenuDetails.route,
+                arguments = listOf(
+                    navArgument("businessId") { type = NavType.StringType },
+                    navArgument("mode") { type = NavType.StringType },
+                    navArgument("menuItemId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { backStackEntry ->
+                val businessId = backStackEntry.arguments?.getString("businessId")!!
+                val mode = MenuScreenMode.valueOf(backStackEntry.arguments?.getString("mode")!!)
+                val menuItemId = backStackEntry.arguments?.getString("menuItemId")
+
+                val sharedMenuHomeViewModel: MenuHomeViewModel =
+                    hiltViewModel(navController.previousBackStackEntry!!)
+                val menuDetailsViewModel: MenuDetailsViewModel = hiltViewModel()
+
+                MenuDetailsScreen(
+                    navController = navController,
+                    viewModel = menuDetailsViewModel,
+                    businessId = businessId,
+                    mode = mode,
+                    menuItemId = menuItemId,
+                    allMenuItems = sharedMenuHomeViewModel.uiState.value.menuItems
+                )
+            }
+
+            composable(Screen.Billing.route) {
+                MainScaffold(navController) {
+                    BillingScreen(navController)
+                }
+            }
+        }
+    }
+
+
+/*@Composable
+fun AppNavGraph(navController: NavHostController) {
+
+
+    NavHost(
+        navController = navController,
+        startDestination = Screen.Login.route
+    ) {
+        composable(Screen.Login.route) {
+            val viewModel: LoginViewModel = hiltViewModel()
+            LoginScreen(
+                onLoginSuccess = {
+                    navController.navigate("mainRoot") {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                    }
+                },
+                viewModel = viewModel
+            )
+        }
+
+        composable("mainRoot") {
+            MainScaffold(navController)
+        }
+    }*/
+
+
+    /*NavHost(
+        navController = navController,
+        startDestination = Screen.Login.route
+    ) {
+        // LOGIN
+        composable(Screen.Login.route) {
+            val viewModel: LoginViewModel = hiltViewModel()
+            LoginScreen(
+                onLoginSuccess = {
+                    navController.navigate("mainRoot") {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                    }
+                },
+                viewModel = viewModel
+            )
+        }
+
+        navigation(
+            startDestination = Screen.Home.route,
+            route = "mainRoot"
+        ) {
+            composable(Screen.Home.route) { entry ->
+                val parentEntry = remember(entry) {
+                    navController.getBackStackEntry("mainRoot")
+                }
+                val viewModel: HomeViewModel = hiltViewModel(parentEntry)
+                val state by viewModel.uiState.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    viewModel.loadMasterDataIfNeeded()
+                }
+
+                HomeScreen(navController, viewModel)
+            }
+        }
+        composable(
+            route = Screen.Profile.route,
+            arguments = listOf(navArgument("businessId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val viewModel: ProfileViewModel = hiltViewModel()
+            val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
+            ProfileScreen(navController, businessId, viewModel)
+        }
+
+        composable(
+            route = Screen.MenuHome.route,
+            arguments = listOf(
+                navArgument("businessId") { type = NavType.StringType },
+                navArgument("readonly") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { backStackEntry ->
+            val viewModel: MenuHomeViewModel = hiltViewModel()
+            val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
+            val isReadOnly = backStackEntry.arguments?.getBoolean("readonly") ?: false
+            MenuHomeScreen(navController, viewModel, businessId, isReadOnly)
+        }
+
+        composable(
+            route = Screen.MenuDetails.route,
+            arguments = listOf(
+                navArgument("businessId") { type = NavType.StringType },
+                navArgument("mode") { type = NavType.StringType },
+                navArgument("menuItemId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val businessId = backStackEntry.arguments?.getString("businessId")!!
+            val mode = MenuScreenMode.valueOf(backStackEntry.arguments?.getString("mode")!!)
+            val menuItemId = backStackEntry.arguments?.getString("menuItemId")
+
+            val sharedMenuHomeViewModel: MenuHomeViewModel =
+                hiltViewModel(navController.previousBackStackEntry!!)
+            val menuDetailsViewModel: MenuDetailsViewModel = hiltViewModel()
+
+            MenuDetailsScreen(
+                navController = navController,
+                viewModel = menuDetailsViewModel,
+                businessId = businessId,
+                mode = mode,
+                menuItemId = menuItemId,
+                allMenuItems = sharedMenuHomeViewModel.uiState.value.menuItems
+            )
+        }
+
+        composable(Screen.Billing.route) {
+            BillingScreen(navController)
+        }
+
+    }*/
+}
+

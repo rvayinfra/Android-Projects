@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <data>
+        <variable
+            name="placeholderData"
+            type="com.example.mapapplication.model.childitems.PlaceHolderData" />
+        <variable
+            name="viewModel"
+            type="com.example.mapapplication.viewmodel.HomeViewModel" />
+    </data>
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/_10dp"
+        >
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/mainImage"
+            android:layout_width="150dp"
+            android:layout_height="140dp"
+            android:scaleType="centerCrop"
+            app:layout_constraintLeft_toLeftOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintRight_toRightOf="parent"
+            app:shapeAppearanceOverlay="@style/RoundedCornerImage"
+            android:src="@{placeholderData.image}" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</layout>

@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">AdminApp</string>
+    <!--<string name="maps_api_key">AIzaSyCbPuSDnm2wOGZvu409maKNLxPO68Qd7dg</string>-->
+   <!-- <string name="maps_api_key">AIzaSyA5BYIt5k15FIIQapNFf3D_ZFvIt4QqtDQ</string>-->
+    <string name="maps_api_key">AIzaSyBOQKzObFedWWYsodnbq6ZCosl10ob5Cu0</string>
+</resources>

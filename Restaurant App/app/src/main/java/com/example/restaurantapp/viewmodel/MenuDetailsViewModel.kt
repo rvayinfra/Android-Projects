@@ -1,0 +1,395 @@
+package com.example.restaurantapp.viewmodel
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.MediaStore
+import android.util.Log
+import android.widget.Toast
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.restaurantapp.model.data.MenuItem
+import com.example.restaurantapp.model.request.MenuItemAddRequest
+import com.example.restaurantapp.model.request.MenuItemRequest
+import com.example.restaurantapp.model.request.MenuItemUpdateRequest
+import com.example.restaurantapp.repository.SecureRepository
+import com.example.restaurantapp.ui.state.MenuDetailsUiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
+import javax.inject.Inject
+import kotlin.collections.firstOrNull
+import kotlin.collections.isNotEmpty
+import kotlin.let
+import kotlin.text.category
+import kotlin.text.contains
+import kotlin.text.equals
+import kotlin.text.orEmpty
+import kotlin.text.toDoubleOrNull
+import kotlin.text.toIntOrNull
+import kotlin.toString
+
+@HiltViewModel
+class MenuDetailsViewModel @Inject constructor(
+    private val repository: SecureRepository
+) : ViewModel(), IMenuDetailsViewModel {
+
+    private val _uiState = MutableStateFlow(MenuDetailsUiState())
+    override val uiState: StateFlow<MenuDetailsUiState> = _uiState.asStateFlow()
+
+    override fun updateName(name: String) {
+        _uiState.update { it.copy(name = name) }
+    }
+
+    override fun updateDescription(desc: String) {
+        _uiState.update { it.copy(description = desc) }
+    }
+
+    override fun updateIngredients(ing: String) {
+        _uiState.update { it.copy(ingredients = ing) }
+    }
+
+    override fun updateCategory(cat: String) {
+        _uiState.update { it.copy(category = cat) }
+    }
+
+    override fun updateSubCategory(subCat: String) {
+        _uiState.update { it.copy(subCategory = subCat) }
+    }
+
+    override fun updateItemType(itemType: String) {
+        _uiState.update { it.copy(itemType = itemType) }
+    }
+
+    override fun updateQuantity(quantity: Int) {
+        _uiState.update { it.copy(quantity = quantity) }
+    }
+
+    override fun updatePrice(price: Double) {
+        _uiState.update { it.copy(price = price) }
+    }
+
+    override fun toggleVeg() {
+        _uiState.update { it.copy(isVeg = !it.isVeg) }
+    }
+
+    override fun toggleItemAvailable() {
+        _uiState.update { it.copy(isItemAvailable = !it.isItemAvailable) }
+    }
+
+    override fun setImage(uri: Uri) {
+        _uiState.update { it.copy(imageUri = uri,imageBitmap = null) }
+    }
+
+    override fun toggleHalfPlateEnabled() {
+        _uiState.update { it.copy(isHalfPlateEnabled = !it.isHalfPlateEnabled) }
+    }
+
+    override fun updateHalfPlateQuantity(quantity: Int) {
+        _uiState.update { it.copy(halfPlateQuantity = quantity) }
+    }
+
+    override fun updateHalfPlatePrice(price: Double) {
+        _uiState.update { it.copy(halfPlatePrice = price) }
+    }
+
+    override fun updateHalfPlateDescription(desc: String) {
+        _uiState.update { it.copy(halfPlateDescription = desc) }
+    }
+
+    override fun setExistingMenuItem(item: MenuItem, bitmap: Bitmap?) {
+        _uiState.update {
+            it.copy(
+                name = item.name,
+                description = item.description.orEmpty(),
+                ingredients = item.ingredients.orEmpty(),
+                category = item.category.orEmpty(),
+                subCategory = item.subcategory.orEmpty(),
+                itemType = item.itemType.orEmpty(),
+                quantity = item.quantity?.toIntOrNull() ?: 0,
+                price = item.price?.toDoubleOrNull() ?: 0.0,
+                isItemAvailable = item.isAvailable ?: true,
+                isVeg = item.menutype?.equals("VEG", ignoreCase = true) ?: true,
+                isHalfPlateEnabled = item.isHalfPlateEnabled ?: false,
+                halfPlateQuantity = item.halfPlateQuantity?.toIntOrNull() ?: 0,
+                halfPlatePrice = item.halfPlatePrice?.toDoubleOrNull() ?: 0.0,
+                halfPlateDescription = item.halfPlateDescription.orEmpty(),
+                menuType = item.menutype.orEmpty(),
+                imageBitmap = bitmap
+            )
+        }
+    }
+
+    override fun addMenuItem(
+        businessId: String,
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val ui = _uiState.value
+
+        val request = MenuItemAddRequest(
+            menuItemRequest = MenuItemRequest(
+                isAvailable = ui.isItemAvailable,
+                itemType = ui.itemType,
+                quantity = ui.quantity.toString(),
+                price = ui.price,
+                name = ui.name,
+                menutype = if (ui.isVeg) "VEG" else "NON_VEG",
+                description = ui.description,
+                ingredients = ui.ingredients,
+                category = ui.category,
+                subcategory = ui.subCategory,
+                isHalfPlateEnabled = ui.isHalfPlateEnabled,
+                halfPlateQuantity = if (ui.isHalfPlateEnabled)
+                    ui.halfPlateQuantity.toString() else "",
+                halfPlatePrice = if (ui.isHalfPlateEnabled)
+                    ui.halfPlatePrice else "",
+                halfPlateDescription = if (ui.isHalfPlateEnabled)
+                    ui.halfPlateDescription else ""
+            )
+        )
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isLoading = true, error = null)
+            }
+
+            try {
+                // STEP 1: Add menu item
+                val response = repository.addMenuItem(businessId, request)
+
+                if (!response.isSuccessful) {
+                    throw Exception(
+                        response.errorBody()?.string() ?: "Failed to add menu item"
+                    )
+                }
+
+                val menuItemId =
+                    response.body()?.menuItemUpdateResponse?.menuItemId
+                        ?: throw Exception("Menu item ID not returned")
+
+                // STEP 2: Upload image and WAIT until completion
+                ui.imageUri?.let { uri ->
+                    uploadMenuImage(
+                        menuItemId = menuItemId,
+                        businessId = businessId,
+                        uri = uri,
+                        context = context
+                    )
+                }
+
+                // STEP 3: Both operations succeeded
+                _uiState.update {
+                    it.copy(isLoading = false)
+                }
+
+                onSuccess()
+
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to add menu item"
+                    )
+                }
+
+                onError(e.message ?: "Failed to add menu item")
+            }
+        }
+    }
+
+    private suspend fun uploadMenuImage(
+        menuItemId: String,
+        businessId: String,
+        uri: Uri,
+        context: Context
+    ) {
+        withContext(Dispatchers.IO) {
+
+            // Copy selected image into app cache
+            val file = File.createTempFile(
+                "menu_image_",
+                ".jpg",
+                context.cacheDir
+            )
+
+            try {
+                val inputStream = context.contentResolver.openInputStream(uri)
+                    ?: throw Exception("Unable to read selected image")
+
+                inputStream.use { input ->
+                    file.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+
+                val requestFile = file.asRequestBody(
+                    "image/*".toMediaTypeOrNull()
+                )
+
+                val part = MultipartBody.Part.createFormData(
+                    "image1",
+                    file.name,
+                    requestFile
+                )
+
+                // Wait for upload API response
+                val response = repository.uploadMenuImage(
+                    menuItemId,
+                    businessId,
+                    part
+                )
+
+                if (!response.isSuccessful) {
+                    val error = response.errorBody()?.string()
+                        ?: "Image upload failed"
+
+                    throw Exception(error)
+                }
+
+                Log.d(
+                    "ImageUpload",
+                    "Image uploaded successfully for item: $menuItemId"
+                )
+
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    override fun updateMenuItem(
+        businessId: String,
+        menuItemId: String,
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val ui = _uiState.value
+
+        val request = MenuItemUpdateRequest(
+            menuItemRequest = MenuItemRequest(
+                id = menuItemId,
+                name = ui.name,
+                description = ui.description,
+                ingredients = ui.ingredients,
+                category = ui.category,
+                subcategory = ui.subCategory,
+                itemType = ui.itemType,
+                quantity = ui.quantity.toString(),
+                price = ui.price,
+                menutype = if (ui.isVeg) "VEG" else "NON_VEG",
+                isAvailable = ui.isItemAvailable,
+                isHalfPlateEnabled = ui.isHalfPlateEnabled,
+                halfPlateDescription = if (ui.isHalfPlateEnabled)
+                    ui.halfPlateDescription else "",
+                halfPlateQuantity = if (ui.isHalfPlateEnabled)
+                    ui.halfPlateQuantity.toString() else "",
+                halfPlatePrice = if (ui.isHalfPlateEnabled)
+                    ui.halfPlatePrice else ""
+            )
+        )
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isLoading = true, error = null)
+            }
+
+            try {
+                // STEP 1: Update menu item
+                val response = repository.updateMenuItem(
+                    businessId,
+                    request
+                )
+
+                if (!response.isSuccessful) {
+                    throw Exception(
+                        response.errorBody()?.string() ?: "Failed to update menu item"
+                    )
+                }
+
+                // STEP 2: Upload image only if a new image was selected
+                ui.imageUri?.let { uri ->
+                    uploadMenuImage(
+                        menuItemId = menuItemId,
+                        businessId = businessId,
+                        uri = uri,
+                        context = context
+                    )
+                }
+
+                // STEP 3: Both operations succeeded
+                _uiState.update {
+                    it.copy(isLoading = false)
+                }
+
+                onSuccess()
+
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to update menu item"
+                    )
+                }
+
+                onError(e.message ?: "Failed to update menu item")
+            }
+        }
+    }
+    fun getRealPathFromUri(context: Context, uri: Uri): String {
+        var path = ""
+        val projection = arrayOf(MediaStore.Images.Media.DATA)
+        val cursor = context.contentResolver.query(uri, projection, null, null, null)
+        if (cursor != null) {
+            val columnIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
+            cursor.moveToFirst()
+            path = cursor.getString(columnIndex)
+            cursor.close()
+        }
+        return path
+    }
+}
+
+interface IMenuDetailsViewModel{
+    val uiState: StateFlow<MenuDetailsUiState>
+    fun updateName(name: String)
+    fun updateDescription(desc: String)
+    fun updateIngredients(ing: String)
+    fun updateCategory(cat: String)
+    fun updateSubCategory(subCat: String)
+    fun updateItemType(itemType: String)
+    fun updateQuantity(quantity: Int)
+    fun updatePrice(price: Double)
+    fun toggleVeg()
+    fun toggleItemAvailable()
+    fun setImage(uri: Uri)
+    fun toggleHalfPlateEnabled()
+    fun updateHalfPlateQuantity(quantity: Int)
+    fun updateHalfPlatePrice(price: Double)
+    fun updateHalfPlateDescription(desc: String)
+    fun addMenuItem(
+        businessId: String,
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun setExistingMenuItem(item: MenuItem, bitmap: Bitmap? = null)
+    fun updateMenuItem(
+        businessId: String,
+        menuItemId: String,
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+}

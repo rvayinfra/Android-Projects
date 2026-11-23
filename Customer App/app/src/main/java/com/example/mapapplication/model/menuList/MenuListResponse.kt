@@ -1,0 +1,111 @@
+package com.example.mapapplication.model.menuList
+
+import com.google.gson.annotations.SerializedName
+
+data class MenuListResponse(
+
+	@field:SerializedName("MenuListResonse")
+	val menuListResonse: MenuListResonse? = null
+)
+
+data class ImagesItemReseponse(
+
+	@field:SerializedName("name")
+	val name: String? = null,
+
+	@field:SerializedName("id")
+	val id: String? = null,
+
+	@field:SerializedName("type")
+	val type: String? = null
+)
+
+data class MenuItemListResponse(
+
+	@field:SerializedName("categories")
+	val categories: List<CategoriesItemResponse?>? = null
+)
+
+data class SubcategoriesItemResponse(
+
+	@field:SerializedName("name")
+	val name: String? = null,
+
+	@field:SerializedName("itemList")
+	val itemList: List<ItemListItemResponse?>? = null
+)
+
+data class ItemListItemResponse(
+
+	@field:SerializedName("isAvailable")
+	val isAvailable: Boolean? = null,
+
+	@field:SerializedName("itemType")
+	val itemType: String? = null,
+
+	@field:SerializedName("images")
+	val images: List<ImagesItemReseponse?>? = null,
+
+	@field:SerializedName("quantity")
+	val quantity: String? = null,
+
+	@field:SerializedName("halfPlateQuantity")
+	val halfPlateQuantity: Any? = null,
+
+	@field:SerializedName("menutype")
+	val menutype: String? = null,
+
+	@field:SerializedName("description")
+	val description: String? = null,
+
+	@field:SerializedName("isHalfPlateEnabled")
+	val isHalfPlateEnabled: Boolean? = false,
+
+	@field:SerializedName("halfPlateDescription")
+	val halfPlateDescription: Any? = null,
+
+	@field:SerializedName("price")
+	val price: Double? = null,
+
+	@field:SerializedName("name")
+	val name: String? = null,
+
+	@field:SerializedName("ingredients")
+	val ingredients: String? = null,
+
+	@field:SerializedName("id")
+	val id: String? = null,
+
+	@field:SerializedName("halfPlatePrice")
+	val halfPlatePrice: Double? = null,
+
+	@field:SerializedName("category")
+	val category: String? = null,
+
+	@field:SerializedName("subcategory")
+	val subcategory: String? = null
+)
+
+data class CategoriesItemResponse(
+
+	@field:SerializedName("name")
+	val name: String? = null,
+
+	@field:SerializedName("subcategories")
+	val subcategories: List<SubcategoriesItemResponse?>? = null
+)
+
+data class MenuListResonse(
+
+	@field:SerializedName("code")
+	val code: String? = null,
+
+	@field:SerializedName("businessId")
+	val businessId: String? = null,
+
+	@field:SerializedName("menuItemList")
+	val menuItemList: MenuItemListResponse? = null,
+
+	@field:SerializedName("message")
+	val message: String? = null
+)

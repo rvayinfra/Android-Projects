@@ -1,0 +1,147 @@
+package com.example.adminapp.components
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.adminapp.model.data.Restaurant
+import com.example.adminapp.utils.enums.RestaurantStatus
+
+
+@Composable
+fun RestaurantItem(
+    restaurant: Restaurant,
+    imageBitmap: Bitmap?,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp)
+            .clickable { onClick() },
+        elevation = CardDefaults.cardElevation(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.LightGray)
+            ) {
+                if (imageBitmap != null) {
+                    Image(
+                        bitmap = imageBitmap.asImageBitmap(),
+                        contentDescription = "Restaurant Image",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = "Img",
+                        modifier = Modifier.align(Alignment.Center),
+                        color = Color.DarkGray
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = restaurant.name, style = MaterialTheme.typography.titleMedium, color = Color.Black)
+                Text(text = restaurant.location, style = MaterialTheme.typography.bodyMedium, color = Color.Black)
+            }
+
+            Box(
+                modifier = Modifier
+                    .background(Color.Green, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text("${restaurant.rating} ★", color = Color.White)
+            }
+        }
+    }
+}
+
+fun skeletonRestaurant() : Restaurant {
+    return Restaurant(
+        id = "1234",
+        name = "Empire",
+        location = "Bangalore",
+        rating = 4.5f,
+        status = RestaurantStatus.APPROVED,
+    )
+}
+@Preview
+@Composable
+fun PreviewRestaurantItem(){
+    RestaurantItem(
+        restaurant = skeletonRestaurant(),
+        onClick = {},
+        imageBitmap = null
+    )
+}
+/*
+@Composable
+fun RestaurantItem(restaurant: Restaurant) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        elevation = CardDefaults.cardElevation(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(64.dp)
+                    .background(Color.LightGray, RoundedCornerShape(8.dp))
+            ) {
+                Text("Img", modifier = Modifier.align(Alignment.Center), color = Color.DarkGray)
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = restaurant.name, style = MaterialTheme.typography.titleMedium, color = Color.Black)
+                Text(text = restaurant.location, style = MaterialTheme.typography.bodyMedium, color = Color.Black)
+            }
+
+            Box(
+                modifier = Modifier.background(Color.Green, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text("${restaurant.rating} ★", color = Color.White)
+            }
+        }
+    }
+}*/

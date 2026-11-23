@@ -1,0 +1,203 @@
+package com.example.adminapp.viewmodel
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.adminapp.repository.SecureRepository
+import com.example.adminapp.ui.state.HomeUiState
+import com.example.adminapp.utils.SharedPrefManager
+import com.example.adminapp.utils.enums.RestaurantStatus
+import com.example.adminapp.utils.extensions.toRestaurant
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.BufferedInputStream
+import javax.inject.Inject
+
+@HiltViewModel
+class HomeViewModel @Inject constructor(
+    private val repository: SecureRepository,
+    private val savedStateHandle: SavedStateHandle
+) : ViewModel(), IHomeViewModel {
+
+    private val _uiState = MutableStateFlow(HomeUiState(isLoading = true, isMasterDataLoaded = false))
+    override val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    override val availableRegions: List<String>
+        get() = _uiState.value.availableRegions
+
+    override val selectedRegion: String
+        get() = _uiState.value.selectedRegion
+
+    init {
+        val savedRegion = savedStateHandle.get<String>("selectedRegion")
+        savedRegion?.let {
+            _uiState.update { it.copy(selectedRegion = it.selectedRegion) }
+        }
+        //loadMasterDataAndBusinesses()
+    }
+
+    override fun loadMasterDataIfNeeded() {
+        if (!_uiState.value.isMasterDataLoaded) {
+            loadMasterDataAndBusinesses()
+        }
+    }
+
+    private fun loadMasterDataAndBusinesses() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+
+            try {
+                val masterDataResponse = repository.masterDataSync()
+                //val regions = masterDataResponse.body()?.regions?.filterNotNull().orEmpty()
+                val masterData = masterDataResponse.body()
+                val regions = masterData?.regions?.filterNotNull().orEmpty()
+                val roles = masterData?.rOLES?.filterNotNull().orEmpty()
+
+                SharedPrefManager.setObjectPreference("roles", roles)
+
+                val previousRegion = _uiState.value.selectedRegion
+
+                val region = when {
+                    previousRegion.isNotBlank() && regions.contains(previousRegion) -> previousRegion
+                    regions.isNotEmpty() -> regions.first()
+                    else -> getCurrentStateFromLocation()
+                }
+
+                savedStateHandle["selectedRegion"] = region
+
+                _uiState.update {
+                    it.copy(
+                        availableRegions = if (regions.isNotEmpty()) regions else listOf(region),
+                        selectedRegion = region,
+                        isLoading = false,
+                        isMasterDataLoaded = true
+                    )
+                }
+
+                loadBusinesses(region, "RESTRAUNT")
+
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = e.message ?: "Unexpected error"
+                    )
+                }
+            }
+        }
+    }
+
+    // Fallback logic for location -> state (for now: hardcoded to Karnataka)
+    private suspend fun getCurrentStateFromLocation(): String {
+        // TODO: Replace with actual location handling via FusedLocationProviderClient etc.
+        return "Karnataka"
+    }
+
+    override fun loadBusinesses(region: String, type: String) {
+        viewModelScope.launch {
+
+            _uiState.update { it.copy(isLoading = true, error = null) }
+
+            try {
+                val response = repository.getBusinessList(region, type)
+
+                if (response.isSuccessful) {
+                    val businessItems = response.body()
+                        ?.businessListResponse
+                        ?.businessList
+                        .orEmpty()
+                        .filterNotNull()
+
+                    val mappedRestaurants = businessItems.mapNotNull { it.toRestaurant() }
+
+                    _uiState.update {
+                        it.copy(
+                            approved = mappedRestaurants.filter { r -> r.status == RestaurantStatus.APPROVED },
+                            pending = mappedRestaurants.filter { r -> r.status == RestaurantStatus.PENDING },
+                            onboarded = mappedRestaurants.filter { r -> r.status == RestaurantStatus.ONBOARDED },
+                            isLoading = false,
+                            error = null
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(isLoading = false, error = "Error: ${response.code()}")
+                    }
+                }
+
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoading = false, error = e.message ?: "Unexpected error")
+                }
+            }
+        }
+    }
+
+    override fun onRegionSelected(region: String) {
+        savedStateHandle["selectedRegion"] = region
+        _uiState.update { it.copy(selectedRegion = region) }
+        loadBusinesses(region, "RESTRAUNT")
+    }
+
+    override fun onTabSelected(index: Int) {
+        _uiState.update { it.copy(selectedTabIndex = index) }
+    }
+
+    override fun onBottomNavSelected(index: Int) {
+        _uiState.update { it.copy(selectedBottomIndex = index) }
+    }
+
+    override fun downloadAndCacheBusinessImage(businessId: String, imageId: String?, context: Context) {
+        if (imageId.isNullOrEmpty()) return
+
+      /*  val cacheKey = "$businessId:$imageId"
+        if (_uiState.value.imageMap.containsKey(cacheKey)) return*/
+
+        viewModelScope.launch {
+            try {
+                val response = repository.downloadBusinessImage(businessId, imageId)
+                if (response.isSuccessful)
+                {
+
+                    val bufferedInput = BufferedInputStream(response.body()?.byteStream())
+                    val bitmap = BitmapFactory.decodeStream(bufferedInput)
+                    imageId.let { id ->
+                        bitmap?.let {
+                            _uiState.update { current ->
+                                current.copy(imageMap = current.imageMap + (id to it))
+                            }
+                        }
+                    }
+                } else {
+                    // Log error
+                }
+            } catch (e: Exception) {
+                // Log error
+            }
+        }
+    }
+
+    override fun onSearchQueryChanged(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+}
+interface IHomeViewModel {
+    val uiState: StateFlow<HomeUiState>
+    val availableRegions: List<String>
+    val selectedRegion: String
+    fun onRegionSelected(region: String)
+    fun loadBusinesses(region: String = "", type: String = "")
+    fun onTabSelected(index: Int)
+    fun onBottomNavSelected(index: Int)
+    fun downloadAndCacheBusinessImage(businessId: String, imageId: String?,  context: Context)
+    fun loadMasterDataIfNeeded()
+    fun onSearchQueryChanged(query: String)
+}
