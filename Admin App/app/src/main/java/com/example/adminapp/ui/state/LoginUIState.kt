@@ -7,4 +7,5 @@ data class LoginUIState(
     val errorMessage: String? = null,
     val isLoggedIn: Boolean = false,
     val isPasswordVisible: Boolean = false
+
 )
