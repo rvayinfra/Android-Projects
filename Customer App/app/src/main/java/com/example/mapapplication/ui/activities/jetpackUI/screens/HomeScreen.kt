@@ -89,6 +89,7 @@ fun HomeScreen(businessId: String,restaurantNameParam: String, navController: Na
     StartRendering(viewModel, businessId, navController)
 }
 
+
 @Composable
 fun StartRendering(viewModel: RestaurantViewModel, businessId: String, navController: NavController){
     val context = LocalContext.current
