@@ -23,27 +23,12 @@
         android:theme="@style/Theme.MapApplication"
         android:usesCleartextTraffic="true"
         tools:targetApi="31">
+        <!-- Single host activity. Splash, Login, SignUp and OTP are Compose screens inside it. -->
         <activity
-            android:name=".ui.activities.OrdersActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.activities.SignUpActivity"
-            android:exported="false"
-            android:theme="@style/Theme.MapApplication" />
-        <activity
-            android:name=".ui.activities.OrderDetailsActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.activities.RestaurantActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.activities.HomeActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Practica1"
-            android:windowSoftInputMode="adjustPan" />
-        <activity
-            android:name=".ui.activities.SplashActivity"
-            android:exported="true">
+            android:name=".ui.activities.MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MapApplication"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -51,7 +36,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".ui.activities.LoginActivity"
+            android:name=".ui.activities.RestaurantActivity"
             android:exported="false" />
 
         <service
@@ -62,10 +47,6 @@
         <activity
             android:name=".ui.activities.MapActivity"
             android:exported="false" />
-        <activity
-            android:name=".ui.activities.MainActivity"
-            android:exported="false"
-            android:theme="@style/Theme.MapApplication" />
 
         <service
             android:name=".service.EtaUpdateService"

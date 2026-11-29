@@ -1,6 +1,0 @@
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/menu_help"
-        android:title="@string/help" />
-    <item android:id="@+id/menu_more_info"
-        android:title="@string/more_info" />
-</menu>

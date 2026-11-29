@@ -21,7 +21,7 @@ import java.util.Locale
 class SignUpViewModel(val mainRepository: MainRepository, val context : Context) : ViewModel() {
     private val _selectedDate = MutableLiveData("")
     val selectedDate: LiveData<String> = _selectedDate
-    lateinit var signUpResponse : MutableLiveData<SignUpResponse>
+    val signUpResponse = MutableLiveData<SignUpResponse>()
     private val _loading = MutableLiveData<Boolean>()
     val loading: LiveData<Boolean> get() = _loading
 
@@ -48,7 +48,6 @@ class SignUpViewModel(val mainRepository: MainRepository, val context : Context)
 
     fun customerSignUp(email : String, firstName : String, lastName : String, phoneNumber : Long){
         _loading.value = true
-        signUpResponse = MutableLiveData<SignUpResponse>()
         val customerSignUpRequest = CustomerSignUpRequest()
         customerSignUpRequest.dateOfBirth = selectedDate.value
         customerSignUpRequest.email = email

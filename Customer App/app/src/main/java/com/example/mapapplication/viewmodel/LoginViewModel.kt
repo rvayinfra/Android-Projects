@@ -13,9 +13,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.example.mapapplication.R
+import com.example.mapapplication.model.errorBody.RestaurantErrorBody
+import com.google.gson.Gson
 import com.example.mapapplication.repositories.MainRepository
-import com.example.mapapplication.ui.activities.LoginActivity
-import com.example.mapapplication.ui.activities.MainActivity
 import com.example.mapapplication.model.requests.CustomerSignUpRequest
 import com.example.mapapplication.model.requests.SignUpRequest
 import com.example.mapapplication.model.responses.CustomerSignUpResponse
@@ -41,8 +41,13 @@ class LoginViewModel(
     private val _mobileErrorVisible = MutableLiveData(false)
     val mobileErrorVisible: LiveData<Boolean> = _mobileErrorVisible
 
+    /** Message from the server when it rejects the login; null = show the default "Invalid Phone Number". */
+    private val _serverErrorMessage = MutableLiveData<String?>(null)
+    val serverErrorMessage: LiveData<String?> = _serverErrorMessage
+
     fun onLoginClicked() {
         val mobile = mobileNumber.value ?: ""
+        _serverErrorMessage.value = null
 
         if (!isValidMobile(mobile)) {
             _mobileErrorVisible.value = true
@@ -51,6 +56,29 @@ class LoginViewModel(
 
         _mobileErrorVisible.value = false
         callLoginApi(mobile)
+    }
+
+    private fun showLoginRejected(response: Response<SignInResponse>) {
+        val rawError = try { response.errorBody()?.string() } catch (e: Exception) { null }
+        Log.e("LoginViewModel", "Login rejected: HTTP ${response.code()} body=$rawError")
+
+        val serverMessage = parseErrorMessage(rawError)
+            ?: response.body()?.customerSignInResponse?.message
+        _serverErrorMessage.value = serverMessage
+            ?: if (response.code() >= 500) context.getString(R.string.error_generic) else null
+        _mobileErrorVisible.value = true
+    }
+
+    /** Accepts either {"CustomerSignInResponse":{"message":..}} or a flat {"message":..}. */
+    private fun parseErrorMessage(json: String?): String? {
+        if (json.isNullOrBlank()) return null
+        val gson = Gson()
+        return try {
+            gson.fromJson(json, SignInResponse::class.java)?.customerSignInResponse?.message
+                ?: gson.fromJson(json, RestaurantErrorBody::class.java)?.message
+        } catch (e: Exception) {
+            null
+        }?.takeIf { it.isNotBlank() }
     }
 
     private fun isValidMobile(mobile: String): Boolean {
@@ -70,6 +98,8 @@ class LoginViewModel(
                     loading.value = false
                     if (response.isSuccessful && response.body() != null) {
                         loginResponse.postValue(response.body())
+                    } else {
+                        showLoginRejected(response)
                     }
                 }
 
