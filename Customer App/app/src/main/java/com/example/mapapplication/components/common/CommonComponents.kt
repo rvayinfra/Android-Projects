@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,13 +26,40 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mapapplication.ui.Theme.AppColors
 
-private val FieldShape = RoundedCornerShape(5.dp)
-private val FieldHeight = 50.dp
-private val FieldTextStyle = TextStyle(color = AppColors.TextPrimary, fontSize = 16.sp)
+/*
+ * Generic components shared by all screens, plus the "Legacy" components that
+ * reproduce the pre-redesign XML look. Legacy ones are used only by screens that
+ * have no new design yet (SignUp) and can be deleted once those are redesigned.
+ * New-design components live in BrandComponents.kt.
+ */
 
-/** Full-width brand button (yellow background, black text). */
+private val LegacyFieldShape = RoundedCornerShape(5.dp)
+private val LegacyFieldHeight = 50.dp
+private val LegacyFieldTextStyle = TextStyle(color = AppColors.TextPrimary, fontSize = 16.sp)
+
+/** Small red validation message shown under a field. */
 @Composable
-fun AppPrimaryButton(
+fun FieldError(text: String, visible: Boolean, modifier: Modifier = Modifier) {
+    if (visible) {
+        Text(text = text, color = AppColors.Error, fontSize = 10.sp, modifier = modifier)
+    }
+}
+
+/** Centered spinner drawn over the screen while a request is running. */
+@Composable
+fun LoadingOverlay(visible: Boolean, color: Color = AppColors.Brand) {
+    if (visible) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = color)
+        }
+    }
+}
+
+// -------------------- Legacy (pre-redesign) --------------------
+
+/** Full-width yellow button with black text (old XML style). */
+@Composable
+fun LegacyPrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -40,8 +68,8 @@ fun AppPrimaryButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         colors = ButtonDefaults.buttonColors(
-            containerColor = AppColors.Brand,
-            contentColor = AppColors.OnBrand
+            containerColor = AppColors.LegacyYellow,
+            contentColor = Color.Black
         )
     ) {
         Text(text)
@@ -50,11 +78,10 @@ fun AppPrimaryButton(
 
 /**
  * Single-line bordered input, matching @drawable/phone_number_background.
- *
  * [digitsOnly] + [maxLength] reproduce XML `inputType="number"` and `maxLength`.
  */
 @Composable
-fun AppTextField(
+fun LegacyTextField(
     value: String,
     onValueChange: (String) -> Unit,
     hint: String,
@@ -69,17 +96,19 @@ fun AppTextField(
             onValueChange(filtered.take(maxLength))
         },
         singleLine = true,
-        textStyle = FieldTextStyle,
+        textStyle = LegacyFieldTextStyle,
         cursorBrush = SolidColor(AppColors.TextPrimary),
         keyboardOptions = KeyboardOptions(
             keyboardType = if (digitsOnly) KeyboardType.Number else KeyboardType.Text
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(FieldHeight),
+            .height(LegacyFieldHeight),
         decorationBox = { innerTextField ->
-            FieldContainer {
-                if (value.isEmpty()) Text(hint, style = FieldTextStyle, color = AppColors.TextSecondary)
+            LegacyFieldContainer {
+                if (value.isEmpty()) {
+                    Text(hint, style = LegacyFieldTextStyle, color = AppColors.LegacyTextSecondary)
+                }
                 innerTextField()
             }
         }
@@ -88,7 +117,7 @@ fun AppTextField(
 
 /** A field-styled box that is tapped instead of typed into (e.g. date of birth). */
 @Composable
-fun AppClickableField(
+fun LegacyClickableField(
     value: String,
     hint: String,
     onClick: () -> Unit,
@@ -97,47 +126,29 @@ fun AppClickableField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(FieldHeight)
+            .height(LegacyFieldHeight)
             .clickable(onClick = onClick)
     ) {
-        FieldContainer {
+        LegacyFieldContainer {
             if (value.isEmpty()) {
-                Text(hint, style = FieldTextStyle, color = AppColors.TextSecondary)
+                Text(hint, style = LegacyFieldTextStyle, color = AppColors.LegacyTextSecondary)
             } else {
-                Text(value, style = FieldTextStyle)
+                Text(value, style = LegacyFieldTextStyle)
             }
         }
     }
 }
 
 @Composable
-private fun FieldContainer(content: @Composable () -> Unit) {
+private fun LegacyFieldContainer(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.Background, FieldShape)
-            .border(1.dp, AppColors.FieldBorder, FieldShape)
+            .background(AppColors.Background, LegacyFieldShape)
+            .border(1.dp, AppColors.LegacyFieldBorder, LegacyFieldShape)
             .padding(start = 20.dp, end = 10.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         content()
-    }
-}
-
-/** Small red validation message shown under a field. */
-@Composable
-fun FieldError(text: String, visible: Boolean, modifier: Modifier = Modifier) {
-    if (visible) {
-        Text(text = text, color = AppColors.Error, fontSize = 10.sp, modifier = modifier)
-    }
-}
-
-/** Centered spinner drawn over the screen while a request is running. */
-@Composable
-fun LoadingOverlay(visible: Boolean) {
-    if (visible) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = AppColors.Brand)
-        }
     }
 }

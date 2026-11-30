@@ -49,7 +49,7 @@ fun SplashScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.Brand)
+            .background(AppColors.LegacyYellow)
             .systemBarsPadding(),
         contentAlignment = Alignment.BottomCenter
     ) {

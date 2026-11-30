@@ -6,22 +6,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 /**
- * App-wide design tokens. Every new Compose screen should read colors from here
- * (or from MaterialTheme) instead of hard-coding them, so the redesign only needs
- * to change values in this file.
+ * App-wide design tokens. New Compose screens read colors from here (or from
+ * MaterialTheme) instead of hard-coding them.
  *
- * Current values reproduce the existing XML look (res/values/colors.xml).
+ * Brand values are picked from the new Login/OTP design screenshots.
+ * "Legacy" values are the pre-redesign XML colors, still used by screens that
+ * have no new design yet (Splash, SignUp).
  */
 object AppColors {
-    val Brand = Color(0xFFFFFF00)          // @color/yellow – buttons, splash, progress
-    val OnBrand = Color(0xFF000000)        // text on brand-colored surfaces
-    val Background = Color(0xFFFFFFFF)
-    val TextPrimary = Color(0xFF000000)
-    val TextSecondary = Color(0xFF808080)  // @color/grey
-    val Error = Color(0xFFFF0000)          // @color/red
-    val Link = Color(0xFF008000)           // @color/green
-    val FieldBorder = Color(0xFFD3D3D3)    // @color/light_grey
-    val OtpBorder = Color(0xFFCCCCCC)
+    // ---- New design ----
+    val Brand = Color(0xFFFFAA00)            // orange header + primary buttons
+    val OnBrand = Color(0xFF111111)          // text/icons on orange
+    val Background = Color(0xFFFFFFFF)       // white sheet
+    val TextPrimary = Color(0xFF111111)
+    val TextSecondary = Color(0xFF6B6B6B)
+    val InputBorder = Color(0xFF2B2B2B)
+    val InputBorderFocused = Color(0xFF000000)
+    val TaglineBackground = Color(0xFF000000)
+    val TaglineText = Color(0xFFFFFFFF)
+    val Error = Color(0xFFFF0000)
+
+    // ---- Legacy (pre-redesign) ----
+    val LegacyYellow = Color(0xFFFFFF00)     // @color/yellow
+    val LegacyTextSecondary = Color(0xFF808080) // @color/grey
+    val LegacyLink = Color(0xFF008000)       // @color/green
+    val LegacyFieldBorder = Color(0xFFD3D3D3) // @color/light_grey
 }
 
 private val AppLightColorScheme = lightColorScheme(

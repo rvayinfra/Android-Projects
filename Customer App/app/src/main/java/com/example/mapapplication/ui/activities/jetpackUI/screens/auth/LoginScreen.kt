@@ -1,15 +1,15 @@
 package com.example.mapapplication.ui.activities.jetpackUI.screens.auth
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,17 +17,22 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mapapplication.R
-import com.example.mapapplication.components.common.AppPrimaryButton
-import com.example.mapapplication.components.common.AppTextField
+import com.example.mapapplication.components.common.BrandButton
 import com.example.mapapplication.components.common.FieldError
-import com.example.mapapplication.components.common.LoadingOverlay
+import com.example.mapapplication.components.common.PhoneNumberField
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTheme
 import com.example.mapapplication.utility.Constants
 import com.example.mapapplication.utility.ObserveLiveData
 import com.example.mapapplication.utility.SharedPrefManager
@@ -39,7 +44,7 @@ import com.example.mapapplication.viewmodel.LoginViewModel
  */
 @Composable
 fun LoginRoute(
-    onLoginSuccess: () -> Unit,
+    onLoginSuccess: (mobileNumber: String) -> Unit,
     onCreateAccount: () -> Unit,
     viewModel: LoginViewModel = viewModel(factory = rememberAppViewModelFactory()),
 ) {
@@ -53,7 +58,7 @@ fun LoginRoute(
         SharedPrefManager.setStringPreference(Constants.MOBILE_NUMBER, viewModel.mobileNumber.value)
         SharedPrefManager.setStringPreference(Constants.USER_ID, response.customerSignInResponse?.userId)
         SharedPrefManager.setStringPreference(Constants.DEVICE_ID, response.customerSignInResponse?.deviceId)
-        onLoginSuccess()
+        onLoginSuccess(viewModel.mobileNumber.value ?: "")
     }
 
     LoginScreen(
@@ -77,64 +82,100 @@ fun LoginScreen(
     onCreateAccountClick: () -> Unit,
     mobileErrorMessage: String? = null,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppColors.Background)
-            .systemBarsPadding()
-    ) {
+    AuthScaffold(showFeatures = true) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
         ) {
-            Spacer(Modifier.height(80.dp))
+            Spacer(Modifier.height(28.dp))
             Text(
-                text = "Login",
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
+                text = "Get Started",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = AppColors.TextPrimary
             )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Enter your mobile number to get an OTP.",
+                fontSize = 15.sp,
+                color = AppColors.TextPrimary
+            )
+            Spacer(Modifier.height(20.dp))
 
-            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                AppTextField(
-                    value = mobileNumber,
-                    onValueChange = onMobileNumberChange,
-                    hint = stringResource(R.string.phone_number),
-                    digitsOnly = true,
-                    maxLength = 10
-                )
-                FieldError(
-                    text = mobileErrorMessage ?: stringResource(R.string.error_phone),
-                    visible = mobileErrorVisible
+            PhoneNumberField(
+                value = mobileNumber,
+                onValueChange = onMobileNumberChange,
+                isError = mobileErrorVisible
+            )
+            FieldError(
+                text = mobileErrorMessage ?: stringResource(R.string.error_phone),
+                visible = mobileErrorVisible,
+                modifier = Modifier.padding(start = 20.dp, top = 4.dp)
+            )
+            Spacer(Modifier.height(20.dp))
+
+            BrandButton(text = "Get OTP", onClick = onLoginClick, loading = loading)
+
+            // Not in the design: kept so SignUp stays reachable (was "Create Account").
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text("New to Rvay? ", fontSize = 14.sp, color = AppColors.TextSecondary)
+                Text(
+                    text = "Create Account",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.TextPrimary,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable(onClick = onCreateAccountClick)
                 )
             }
-
-            AppPrimaryButton(
-                text = "Login",
-                onClick = onLoginClick,
-                modifier = Modifier.padding(30.dp)
-            )
-
-            Text(
-                text = "Create Account",
-                color = AppColors.Link,
-                modifier = Modifier.clickable(onClick = onCreateAccountClick)
-            )
+            Spacer(Modifier.height(24.dp))
         }
 
-        LoadingOverlay(visible = loading)
+        TermsFooter(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+        )
     }
 }
 
-@Preview(showBackground = true)
+/** "By continuing, you agree to our Terms of Service and Privacy Policy". Not clickable yet (no URLs). */
+@Composable
+private fun TermsFooter(modifier: Modifier = Modifier) {
+    val underline = SpanStyle(color = AppColors.TextPrimary, textDecoration = TextDecoration.Underline)
+    Text(
+        text = buildAnnotatedString {
+            append("By continuing, you agree to our ")
+            withStyle(underline) { append("Terms of Service") }
+            append("\nand ")
+            withStyle(underline) { append("Privacy Policy") }
+        },
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        color = AppColors.TextSecondary,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+    )
+}
+
+@Preview(showBackground = true, heightDp = 800)
 @Composable
 private fun LoginScreenPreview() {
-    LoginScreen(
-        mobileNumber = "",
-        onMobileNumberChange = {},
-        mobileErrorVisible = true,
-        loading = false,
-        onLoginClick = {},
-        onCreateAccountClick = {},
-    )
+    AppTheme {
+        LoginScreen(
+            mobileNumber = "",
+            onMobileNumberChange = {},
+            mobileErrorVisible = false,
+            loading = false,
+            onLoginClick = {},
+            onCreateAccountClick = {},
+        )
+    }
 }

@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mapapplication.R
-import com.example.mapapplication.components.common.AppClickableField
-import com.example.mapapplication.components.common.AppPrimaryButton
-import com.example.mapapplication.components.common.AppTextField
+import com.example.mapapplication.components.common.LegacyClickableField
+import com.example.mapapplication.components.common.LegacyPrimaryButton
+import com.example.mapapplication.components.common.LegacyTextField
 import com.example.mapapplication.components.common.FieldError
 import com.example.mapapplication.components.common.LoadingOverlay
 import com.example.mapapplication.ui.Theme.AppColors
@@ -57,7 +57,7 @@ data class SignUpForm(
  */
 @Composable
 fun SignUpRoute(
-    onSignUpSuccess: () -> Unit,
+    onSignUpSuccess: (mobileNumber: String) -> Unit,
     viewModel: SignUpViewModel = viewModel(factory = rememberAppViewModelFactory()),
 ) {
     val context = LocalContext.current
@@ -79,7 +79,7 @@ fun SignUpRoute(
         Toast.makeText(context, response?.customerSignUpResponse?.message, Toast.LENGTH_LONG).show()
         SharedPrefManager.setStringPreference(Constants.USER_ID, response?.customerSignUpResponse?.userId)
         SharedPrefManager.setStringPreference(Constants.DEVICE_ID, response?.customerSignUpResponse?.deviceId)
-        onSignUpSuccess()
+        onSignUpSuccess(phoneNumber)
     }
 
     SignUpScreen(
@@ -148,33 +148,33 @@ fun SignUpScreen(
                 Text(
                     text = stringResource(R.string.details_request),
                     fontSize = 18.sp,
-                    color = AppColors.TextSecondary,
+                    color = AppColors.LegacyTextSecondary,
                     modifier = Modifier.padding(20.dp)
                 )
 
                 Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    AppTextField(
+                    LegacyTextField(
                         value = form.email,
                         onValueChange = onEmailChange,
                         hint = stringResource(R.string.email)
                     )
                     ErrorSlot(stringResource(R.string.error_email), emailError)
 
-                    AppTextField(
+                    LegacyTextField(
                         value = form.firstName,
                         onValueChange = onFirstNameChange,
                         hint = stringResource(R.string.first_name)
                     )
                     ErrorSlot(stringResource(R.string.error_firstname), firstNameError)
 
-                    AppTextField(
+                    LegacyTextField(
                         value = form.lastName,
                         onValueChange = onLastNameChange,
                         hint = stringResource(R.string.last_name)
                     )
                     ErrorSlot(text = "", visible = false)
 
-                    AppTextField(
+                    LegacyTextField(
                         value = form.phoneNumber,
                         onValueChange = onPhoneNumberChange,
                         hint = stringResource(R.string.phone_number),
@@ -183,7 +183,7 @@ fun SignUpScreen(
                     )
                     ErrorSlot(stringResource(R.string.error_phone), phoneError)
 
-                    AppClickableField(
+                    LegacyClickableField(
                         value = selectedDate,
                         hint = stringResource(R.string.date_of_birth),
                         onClick = onDateClick
@@ -192,14 +192,14 @@ fun SignUpScreen(
                 }
             }
 
-            AppPrimaryButton(
+            LegacyPrimaryButton(
                 text = stringResource(R.string.continue_text),
                 onClick = onContinueClick,
                 modifier = Modifier.padding(start = 30.dp, end = 30.dp, bottom = 30.dp)
             )
         }
 
-        LoadingOverlay(visible = loading)
+        LoadingOverlay(visible = loading, color = AppColors.LegacyYellow)
     }
 }
 
