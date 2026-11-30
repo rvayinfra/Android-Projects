@@ -23,7 +23,7 @@
         android:theme="@style/Theme.MapApplication"
         android:usesCleartextTraffic="true"
         tools:targetApi="31">
-        <!-- Single host activity. Splash, Login, SignUp and OTP are Compose screens inside it. -->
+        <!-- Single host activity. Splash, Login, SignUp, OTP, Home (map) and Orders are Compose screens inside it. -->
         <activity
             android:name=".ui.activities.MainActivity"
             android:exported="true"
@@ -43,10 +43,6 @@
             android:name=".service.LocationService"
             android:enabled="true"
             android:exported="true" />
-
-        <activity
-            android:name=".ui.activities.MapActivity"
-            android:exported="false" />
 
         <service
             android:name=".service.EtaUpdateService"
