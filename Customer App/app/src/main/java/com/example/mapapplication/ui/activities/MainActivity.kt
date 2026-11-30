@@ -10,13 +10,27 @@ import androidx.appcompat.app.AppCompatActivity
 import com.example.mapapplication.ui.Theme.AppTheme
 import com.example.mapapplication.ui.activities.jetpackUI.navigation.AppNavGraph
 import com.google.android.libraries.places.api.Places
+import com.razorpay.PaymentResultListener
 
 /**
- * The single host activity (launcher). Splash, Login, SignUp, OTP, Home (map) and
- * Orders are Compose destinations in [AppNavGraph]. RestaurantActivity moves in
- * here in Phase 3.
+ * The single host activity (launcher) of the app. Every screen is a Compose
+ * destination in [AppNavGraph].
+ *
+ * Razorpay delivers payment results to the activity that opened checkout, so this
+ * activity implements [PaymentResultListener] and forwards the results to the
+ * restaurant flow, which sets [paymentResultListener] while it is open.
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), PaymentResultListener {
+
+    var paymentResultListener: PaymentResultListener? = null
+
+    override fun onPaymentSuccess(razorpayPaymentId: String?) {
+        paymentResultListener?.onPaymentSuccess(razorpayPaymentId)
+    }
+
+    override fun onPaymentError(code: Int, response: String?) {
+        paymentResultListener?.onPaymentError(code, response)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

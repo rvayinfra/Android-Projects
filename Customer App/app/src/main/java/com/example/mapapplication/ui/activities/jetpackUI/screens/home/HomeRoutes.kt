@@ -15,7 +15,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.NavHostController
 import com.example.mapapplication.components.HomeWithDrawer
-import com.example.mapapplication.ui.activities.RestaurantActivity
+import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.ui.activities.jetpackUI.screens.OrdersScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.auth.rememberAppViewModelFactory
 import com.example.mapapplication.utility.findActivity
@@ -38,19 +38,13 @@ fun homeViewModel(): HomeViewModel1 =
     viewModel(viewModelStoreOwner = hostActivity(), factory = rememberAppViewModelFactory())
 
 @Composable
-fun HomeRoute(navController: NavHostController) {
-    val context = LocalContext.current
+fun HomeRoute(navController: NavHostController, onRestaurantClick: (RecyclerData) -> Unit) {
     val viewModel = homeViewModel()
     MaterialTheme {
         HomeWithDrawer(
             viewModel = viewModel,
             navController = navController,
-            onRestaurantClick = { restaurant ->
-                // RestaurantActivity is still separate until Phase 3.
-                val intent = Intent(context, RestaurantActivity::class.java)
-                intent.putExtra("RESTAURANT", restaurant)
-                context.startActivity(intent)
-            }
+            onRestaurantClick = onRestaurantClick
         )
     }
 }
@@ -69,8 +63,9 @@ fun OrdersRoute(onBack: () -> Unit) {
  * (also while Orders is on top, as Orders was inside MapActivity):
  *  - resume: register the ETA receiver, restoreActiveOrderIfAny(), startMapSession()
  *  - pause:  unregister the receiver, stopMapSession()
- * It follows the activity lifecycle, so opening RestaurantActivity pauses the map
- * session and coming back resumes it, as before.
+ * It follows the activity lifecycle. Opening a restaurant leaves the map screens,
+ * which pauses the session, and coming back resumes it, as when RestaurantActivity
+ * covered MapActivity.
  */
 @Composable
 fun MapSessionEffect() {

@@ -21,9 +21,13 @@ import com.example.mapapplication.ui.activities.jetpackUI.screens.auth.SplashRou
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.HomeRoute
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.MapSessionEffect
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.OrdersRoute
+import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.RestaurantPaymentEffect
+import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.isRestaurantScreen
+import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.openRestaurant
+import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.restaurantGraph
 import com.example.mapapplication.utility.findActivity
 
-/** Routes of the single-activity graph. Phase 3 adds the restaurant routes here. */
+/** Routes of the single-activity graph. The restaurant flow's routes are in RestaurantRoutes. */
 object AppRoutes {
     const val SPLASH = "splash"
     const val LOGIN = "login"
@@ -51,13 +55,17 @@ object AppRoutes {
 fun AppNavGraph(
     navController: NavHostController = rememberNavController(),
 ) {
-    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
-    val onMapScreens = currentRoute in AppRoutes.mapScreens
+    val currentEntry = navController.currentBackStackEntryAsState().value
+    val onMapScreens = currentEntry?.destination?.route in AppRoutes.mapScreens
+    val onRestaurantScreens = isRestaurantScreen(currentEntry)
 
-    SystemBarsForRoute(onMapScreens)
+    SystemBarsForRoute(defaultBars = onMapScreens || onRestaurantScreens)
 
-    // The old MapActivity onResume/onPause work (ETA receiver, map session) while Home is in the stack.
+    // The old MapActivity onResume/onPause work (ETA receiver, map session) while a map screen is shown.
     if (onMapScreens) MapSessionEffect()
+
+    // The old RestaurantActivity payment work (Razorpay checkout and result) while a restaurant screen is shown.
+    if (onRestaurantScreens) RestaurantPaymentEffect(navController, openerRoute = AppRoutes.HOME)
 
     NavHost(navController = navController, startDestination = AppRoutes.SPLASH) {
 
@@ -100,24 +108,32 @@ fun AppNavGraph(
         }
 
         composable(AppRoutes.HOME) {
-            HomeRoute(navController = navController)
+            HomeRoute(
+                navController = navController,
+                onRestaurantClick = { restaurant -> navController.openRestaurant(restaurant) }
+            )
         }
 
         composable(AppRoutes.ORDERS) {
             OrdersRoute(onBack = { navController.popBackStack() })
         }
+
+        // Restaurant home, search, cart, coupon (former RestaurantActivity). Back from its
+        // first screen returns to the map, as finishing RestaurantActivity did.
+        restaurantGraph(navController, openerRoute = AppRoutes.HOME)
     }
 }
 
 /**
  * Auth screens are always light, so they force dark status/nav bar icons.
- * Map screens use the default style (icons follow light/dark mode), as MapActivity had.
+ * Map and restaurant screens use the default style (icons follow light/dark mode),
+ * as MapActivity and RestaurantActivity had.
  */
 @Composable
-private fun SystemBarsForRoute(onMapScreens: Boolean) {
+private fun SystemBarsForRoute(defaultBars: Boolean) {
     val activity = LocalContext.current.findActivity() as ComponentActivity
-    LaunchedEffect(onMapScreens) {
-        if (onMapScreens) {
+    LaunchedEffect(defaultBars) {
+        if (defaultBars) {
             activity.enableEdgeToEdge()
         } else {
             activity.enableEdgeToEdge(
