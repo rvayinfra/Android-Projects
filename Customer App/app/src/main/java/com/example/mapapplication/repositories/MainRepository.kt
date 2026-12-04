@@ -89,8 +89,13 @@ class MainRepository(private val context: Context) {
         fieldMask: String
     ): Response<RoutesResponse> {
 
+        // Google rejects polylineQuality (400 INVALID_ARGUMENT) unless the mask asks for a polyline
+        val safeRequest =
+            if (fieldMask.contains("polyline")) request
+            else request.copy(polylineQuality = null)
+
         return RetrofitBuilder.googleRoutesApiInterface.computeRoutes(
-            request = request,
+            request = safeRequest,
             apiKey = GOOGLE_ROUTES_API_KEY,
             fieldMask = fieldMask
         )

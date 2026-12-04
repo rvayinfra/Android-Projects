@@ -1,21 +1,21 @@
 package com.example.mapapplication.ui.activities.jetpackUI.screens.auth
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.mapapplication.R
 import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.utility.Constants
 import com.example.mapapplication.utility.SharedPrefManager
@@ -44,21 +44,21 @@ fun SplashRoute(
     SplashScreen()
 }
 
+/** Orange screen with the white rVay logo centred (new design). */
 @Composable
 fun SplashScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.LegacyYellow)
+            .background(AppColors.Brand)
             .systemBarsPadding(),
-        contentAlignment = Alignment.BottomCenter
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = "Rvay",
-            color = AppColors.TextPrimary,
-            fontSize = 50.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 40.dp)
+        Image(
+            painter = painterResource(R.drawable.ic_logo_rvay),
+            contentDescription = "rVay",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth(0.65f)
         )
     }
 }

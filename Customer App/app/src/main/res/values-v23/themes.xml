@@ -5,5 +5,8 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+        <!-- Orange while the app starts, so it flows straight into the orange splash screen
+             (instead of a white/dark empty window). Compose screens draw their own backgrounds. -->
+        <item name="android:windowBackground">@color/brand_orange</item>
     </style>
 </resources>

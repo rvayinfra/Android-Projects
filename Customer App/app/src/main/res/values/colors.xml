@@ -8,4 +8,6 @@
     <color name="yellow">#FFFF00</color>
     <color name="red">#FF0000</color>
     <color name="blue">#3136cc</color>
+    <!-- Brand orange (AppColors.Brand); first screen while the app starts -->
+    <color name="brand_orange">#FFFFAA00</color>
 </resources>

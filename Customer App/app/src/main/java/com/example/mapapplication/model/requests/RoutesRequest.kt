@@ -6,7 +6,8 @@ data class RoutesRequest(
     val destination: Waypoint,
     val travelMode: String = "DRIVE",
     val routingPreference: String = "TRAFFIC_AWARE",
-    val polylineQuality: String = "OVERVIEW"
+    /** Only valid when the field mask requests a polyline; null is left out of the JSON. */
+    val polylineQuality: String? = "OVERVIEW"
 )
 
 data class Waypoint(

@@ -73,7 +73,8 @@ fun NavGraphBuilder.restaurantGraph(navController: NavController, openerRoute: S
                     businessId = restaurant?.id.toString(),
                     restaurantNameParam = restaurant?.name.toString(),
                     navController = navController,
-                    viewModel = viewModel
+                    viewModel = viewModel,
+                    restaurant = restaurant
                 )
             }
         }
@@ -82,8 +83,9 @@ fun NavGraphBuilder.restaurantGraph(navController: NavController, openerRoute: S
             MaterialTheme { SearchScreen(viewModel = viewModel, navController = navController) }
         }
         composable(RestaurantRoutes.CART) { entry ->
+            val restaurant = restaurantOf(navController, openerRoute)
             val viewModel = restaurantViewModel(navController, entry)
-            MaterialTheme { CartScreen(viewModel = viewModel, navController = navController) }
+            MaterialTheme { CartScreen(viewModel = viewModel, navController = navController, restaurant = restaurant) }
         }
         composable(RestaurantRoutes.COUPON) { entry ->
             val viewModel = restaurantViewModel(navController, entry)

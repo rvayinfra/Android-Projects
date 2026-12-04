@@ -1,0 +1,14 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Android 12+: same as values-v23, plus the system launch screen. -->
+    <style name="Theme.MapApplication" parent="Base.Theme.MapApplication">
+        <!-- Transparent system bars for edge-to-edge. -->
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+        <item name="android:windowBackground">@color/brand_orange</item>
+        <!-- System launch screen: plain orange, no launcher icon, then our splash with the logo -->
+        <item name="android:windowSplashScreenBackground">@color/brand_orange</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

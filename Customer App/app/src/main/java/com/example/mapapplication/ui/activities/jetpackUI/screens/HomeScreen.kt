@@ -1,48 +1,44 @@
 package com.example.mapapplication.ui.activities.jetpackUI.screens
 
-import android.annotation.SuppressLint
-import android.util.Log
-import androidx.compose.foundation.Image
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,351 +48,268 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.mapapplication.R
+import com.example.mapapplication.components.AddButton
+import com.example.mapapplication.components.BackCircleButton
+import com.example.mapapplication.components.FoodImage
+import com.example.mapapplication.components.FoodType
+import com.example.mapapplication.components.FoodTypeIcon
+import com.example.mapapplication.components.LightDivider
+import com.example.mapapplication.components.NonVegRed
+import com.example.mapapplication.components.QuantityStepper
+import com.example.mapapplication.components.SearchBackground
+import com.example.mapapplication.components.VegGreen
+import com.example.mapapplication.components.etaOrNull
+import com.example.mapapplication.components.foodTypeOf
+import com.example.mapapplication.components.toRupeeText
+import com.example.mapapplication.model.childitems.CategoriesItem
 import com.example.mapapplication.model.childitems.ItemList
+import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.model.childitems.toSessionLabel
-import com.example.mapapplication.ui.Theme.BottleGreen
+import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.utility.PlateType
+import com.example.mapapplication.utility.toDistanceText
 import com.example.mapapplication.viewmodel.RestaurantViewModel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 lateinit var restaurantName : String
 lateinit var restaurantId : String
+
+private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+
+/** Menu of the tapped restaurant: header card, search, veg/non-veg filter, items, cart bar. */
 @Composable
-fun HomeScreen(businessId: String,restaurantNameParam: String, navController: NavController, viewModel: RestaurantViewModel) {
-    //val viewModel: RestaurantViewModel = viewModel()
+fun HomeScreen(
+    businessId: String,
+    restaurantNameParam: String,
+    navController: NavController,
+    viewModel: RestaurantViewModel,
+    restaurant: RecyclerData? = null
+) {
     restaurantName = restaurantNameParam
     restaurantId = businessId
-    StartRendering(viewModel, businessId, navController)
-}
 
-@Composable
-fun StartRendering(viewModel: RestaurantViewModel, businessId: String, navController: NavController){
-    val context = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.fetchMenuItemsListAPI(businessId)
     }
-    if (viewModel.isReady) {
-        MaterialTheme {
-            Surface(color = Color(0xFFEFEFEF), modifier = Modifier.fillMaxSize()) {
-                CustomLayout(viewModel, navController)
+
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.Brand)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+
+            MenuHeader(
+                name = restaurantNameParam,
+                restaurant = restaurant,
+                onBack = { backDispatcher?.onBackPressed() }
+            )
+
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                shape = SheetShape,
+                color = AppColors.Background
+            ) {
+                if (viewModel.isReady) {
+                    MenuContent(viewModel, navController)
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = AppColors.Brand)
+                    }
+                }
             }
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.White),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = Color.Yellow)
         }
     }
 }
 
-@SuppressLint("UnusedBoxWithConstraintsScope")
+// ---------------------------------------------------------------- header
+
 @Composable
-fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
+private fun MenuHeader(name: String, restaurant: RecyclerData?, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
+    ) {
+        BackCircleButton(onClick = onBack)
+
+        Spacer(Modifier.height(12.dp))
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = AppColors.Background,
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FoodImage(bitmap = restaurant?.image, size = 72.dp)
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = name,
+                        color = AppColors.TextPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    val subtitle = restaurant?.description?.takeIf { it.isNotBlank() }
+                        ?: restaurant?.address?.takeIf { it.isNotBlank() }
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            color = AppColors.TextSecondary,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = AppColors.TextPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = buildAnnotatedString {
+                                // TODO: no rating in the business API yet; same placeholder as the map list
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("4.2") }
+                                if (restaurant != null) {
+                                    append("  •  ")
+                                    append(restaurant.distanceInMeters.toDistanceText())
+                                }
+                                restaurant?.estimatedTime.etaOrNull()?.let { eta ->
+                                    append("  •  ETA ")
+                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(eta) }
+                                }
+                            },
+                            color = AppColors.TextPrimary,
+                            fontSize = 13.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- menu
+
+@Composable
+private fun MenuContent(viewModel: RestaurantViewModel, navController: NavController) {
     val dataList by viewModel.dataList
     val activeSessions by viewModel.activeSessions
     val nextSession by viewModel.nextSession
     val sessionTimings by viewModel.sessionTimings
-    val allItemsData = viewModel.allItems
-    var searchText by remember { mutableStateOf("") }
 
-    val expandedCategories = remember { mutableStateMapOf<Int, Boolean>() }
-    var showDropdown by remember { mutableStateOf(false) }
-    var scrollToIndex by remember { mutableStateOf<Int?>(null) }
+    // Veg / Non-veg toggles: one on → only that type; both or neither → everything
+    var vegOnly by rememberSaveable { mutableStateOf(false) }
+    var nonVegOnly by rememberSaveable { mutableStateOf(false) }
+    val visibleCategories = remember(dataList, vegOnly, nonVegOnly) {
+        filterByFoodType(dataList, vegOnly, nonVegOnly)
+    }
+
+    val collapsed = remember { mutableStateMapOf<Int, Boolean>() }
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
     var showPlateDialog by remember { mutableStateOf<ItemList?>(null) }
-    var showCartDialog by remember {mutableStateOf(false)}
     var showCustomizationDialogItem by remember { mutableStateOf<ItemList?>(null) }
-    var totalCount by remember { mutableStateOf(0) }
-    totalCount = viewModel.getTotalItemCount()
-    var isBottomCartVisible by remember { mutableStateOf(false) }
-    isBottomCartVisible = totalCount > 0
-    val coroutineScope = rememberCoroutineScope()
-    var selectedItem by remember { mutableStateOf<ItemList?>(null) }
 
-    val itemPositions = remember { mutableMapOf<ItemList, Float>() }
-    var windowHeight by remember { mutableStateOf(0) }
+    val totalCount = viewModel.getTotalItemCount()
+
+    // Height of the floating Menu button + cart bar block (incl. navigation bar inset)
     val density = LocalDensity.current
+    var bottomOverlayHeight by remember { mutableStateOf(140.dp) }
 
-    LaunchedEffect(dataList) {
-        dataList.forEachIndexed { categoryIndex, category ->
-            expandedCategories[categoryIndex] = true
+    // Lazy list layout: [banner] [empty message] then, per category, header + items
+    val showBanner = activeSessions.isNotEmpty()
+    val emptyMessage: String? = when {
+        dataList.isEmpty() -> {
+            val next = nextSession
+            if (activeSessions.isEmpty() && next != null) {
+                "Not serving right now. ${next.session.toSessionLabel()} starts at ${next.open.orEmpty()}."
+            } else {
+                "No items are available right now."
+            }
+        }
+        visibleCategories.isEmpty() -> when {
+            vegOnly -> "No veg dishes available right now."
+            else -> "No non-veg dishes available right now."
+        }
+        else -> null
+    }
+    val categoryHeaderIndex = remember(visibleCategories, collapsed.toMap(), showBanner, emptyMessage) {
+        var index = (if (showBanner) 1 else 0) + (if (emptyMessage != null) 1 else 0)
+        visibleCategories.mapIndexed { catIndex, category ->
+            val headerIndex = index
+            index += 1 + if (collapsed[catIndex] == true) 0 else category.itemList.orEmpty().size
+            headerIndex
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
 
-    if (showCustomizationDialogItem != null) {
-        val item = showCustomizationDialogItem!!
-        val plateQuantities = viewModel.getItemPlateQuantities(item)
-        CustomizationDialog(
-            item = item,
-            plateQuantities = plateQuantities,
-            onDismiss = {
-                showCustomizationDialogItem = null
-            },
-            onIncrement = { type ->
-                viewModel.incrementItem(item, type)
-                totalCount = viewModel.getTotalItemCount()
-            },
-            onDecrement = { type ->
-                viewModel.decrementItem(item, type)
-                totalCount = viewModel.getTotalItemCount()
-            },
-            onAddNewType = {
-                showPlateDialog = item // open Half/Full dialog
-                showCustomizationDialogItem = null
-            }
-        )
-    }
+        Column(modifier = Modifier.fillMaxSize()) {
 
-    /*To Show Cart Alert Dialog */
-    if (showPlateDialog != null) {
-        val item = showPlateDialog!!
-        var selectedPlate by remember { mutableStateOf<PlateType?>(null) }
-
-        AlertDialog(
-            onDismissRequest = { showPlateDialog = null },
-            title = { Text("Choose Portion Size") },
-            text = {
-                Column {
-                    Text("Select portion size for ${item.name}")
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Half Plate Option
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedPlate = PlateType.HALF }
-                            .padding(vertical = 8.dp)
-                    ) {
-                        RadioButton(
-                            selected = selectedPlate == PlateType.HALF,
-                            onClick = { selectedPlate = PlateType.HALF }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Half Plate")
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text("₹${item.halfPlatePrice}")
-                    }
-
-                    // Full Plate Option
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedPlate = PlateType.FULL }
-                            .padding(vertical = 8.dp)
-                    ) {
-                        RadioButton(
-                            selected = selectedPlate == PlateType.FULL,
-                            onClick = { selectedPlate = PlateType.FULL }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Full Plate")
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text("₹${item.price}")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        selectedPlate?.let {
-                            viewModel.addItemToCart(item, it)
-                            showPlateDialog = null
-                            totalCount = viewModel.getTotalItemCount()
-                        }
-                    },
-                    enabled = selectedPlate != null
-                ) {
-                    Text("Add to Cart")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPlateDialog = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            //.padding(5.dp)
-            .background(
-                color = Color.White
+            SearchBar(
+                hint = "Search dishes in $restaurantName",
+                onClick = { navController.navigate("search") }
             )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.25f)
-                .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-                .background(color = Color.Black)
-        ) {
-            // Main Row container 20% from top
-            Row(
+
+            FoodTypeFilters(
+                vegOnly = vegOnly,
+                nonVegOnly = nonVegOnly,
+                onVegChange = { vegOnly = it },
+                onNonVegChange = { nonVegOnly = it }
+            )
+
+            LazyColumn(
+                state = listState,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .align(Alignment.BottomCenter)
-                    //.offset(y = (LocalConfiguration.current.screenHeightDp * 0.1).dp)
-                    .background(
-                        color = Color.White,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .weight(1f)
+                    .fillMaxWidth(),
+                // Room for the floating Menu button + cart bar (measured, incl. the
+                // navigation bar) so the last item's ADD is never underneath them
+                contentPadding = PaddingValues(bottom = bottomOverlayHeight + 12.dp)
             ) {
-                // Left Column with 4 Texts
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.best_food),
-                            contentDescription = "Sample Image",
-                            contentScale = ContentScale.Crop
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Best in Biryani")
-                    }
-                    Text(
-                        text = restaurantName,
-                        style = TextStyle(
-                            fontSize = 20.sp,
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Text("20-25 mins 2.3km Arekere", color = Color.Black)
-                    Text("Biryani, Andhra", color = Color.Black)
-                }
-
-                // Right Column with 2 rounded TextViews centered
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .background(color = BottleGreen, shape = RoundedCornerShape(20))
-                            .padding(horizontal = 5.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.white_star), // Replace with your image resource
-                            contentDescription = "Sample Image",
-                            //modifier = Modifier.size(25.dp), // adjust size as needed
-                            contentScale = ContentScale.Crop
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text("4.6", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                    Text("97k+ ratings")
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .clickable {
-                    navController.navigate("search")
-                }
-        ) {
-        BasicTextField(
-            value = searchText,
-            onValueChange = { searchText = it },
-            enabled = false,
-            singleLine = true,
-            textStyle = TextStyle(
-                fontSize = 20.sp,
-                color = Color.Black
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(55.dp)
-                .padding(horizontal = 16.dp, vertical = 5.dp)
-                .background(Color.LightGray, shape = RoundedCornerShape(10.dp))
-                .clip(RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp), // Inner text padding
-            decorationBox = { innerTextField ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.weight(1f),) {
-                        if (searchText.isEmpty()) {
-                            Text(
-                                "Search for dishes",
-                                color = Color.Gray,
-                                fontSize = 16.sp
-                            )
-                        }
-                        innerTextField()
-                    }
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search Icon"
-                    )
-                }
-            }
-        )
-    }
-
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val screenHeight = constraints.maxHeight
-            val bottomInset = WindowInsets.navigationBars
-                .asPaddingValues()
-                .calculateBottomPadding()
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    bottom = if (isBottomCartVisible) {
-                        180.dp + bottomInset
-                    } else {
-                        120.dp + bottomInset
-                    }
-                )
-                /*contentPadding = PaddingValues(
-                    bottom = if (isBottomCartVisible) (88.dp + bottomInset) else bottomInset
-                )*/
-                /*contentPadding = PaddingValues(
-                    bottom = if (isBottomCartVisible) 88.dp else 0.dp
-                )*/
-            ) {
-                if (activeSessions.isNotEmpty()) {
-                    item {
+                if (showBanner) {
+                    item(key = "banner") {
                         val label = activeSessions.joinToString(" & ") { it.toSessionLabel() }
                         val closesAt = sessionTimings
                             .filter { it.session in activeSessions }
@@ -404,339 +317,504 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
                             .maxOrNull()
                         Text(
                             text = "Serving $label menu" + (closesAt?.let { " · till $it" } ?: ""),
-                            color = BottleGreen,
+                            color = VegGreen,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp)
                         )
                     }
                 }
-                if (dataList.isEmpty()) {
-                    item {
-                        val next = nextSession
+
+                if (emptyMessage != null) {
+                    item(key = "empty") {
                         Text(
-                            text = if (activeSessions.isEmpty() && next != null) {
-                                "Not serving right now. ${next.session.toSessionLabel()} starts at ${next.open.orEmpty()}."
-                            } else {
-                                "No items are available right now."
-                            },
-                            color = Color.Gray,
-                            style = MaterialTheme.typography.bodyLarge,
+                            text = emptyMessage,
+                            color = AppColors.TextSecondary,
+                            fontSize = 15.sp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(24.dp)
                         )
                     }
                 }
-                dataList.forEachIndexed { catIndex, category ->
-                    item {
-                        Column {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        expandedCategories[catIndex] = !(expandedCategories[catIndex] ?: false)
+
+                visibleCategories.forEachIndexed { catIndex, category ->
+                    val isCollapsed = collapsed[catIndex] == true
+
+                    item(key = "cat_$catIndex") {
+                        CategoryHeader(
+                            name = category.name.orEmpty(),
+                            expanded = !isCollapsed,
+                            onToggle = { collapsed[catIndex] = !isCollapsed }
+                        )
+                    }
+
+                    if (!isCollapsed) {
+                        val items = category.itemList.orEmpty()
+                        itemsIndexed(
+                            items = items,
+                            key = { index, item -> "item_${catIndex}_${index}_${item?.menuId}" }
+                        ) { index, item ->
+                            if (item == null) return@itemsIndexed
+                            MenuItemRow(
+                                item = item,
+                                quantity = viewModel.getItemPlateQuantities(item).values.sum(),
+                                showDivider = index != items.lastIndex,
+                                onAdd = {
+                                    if (item.isHalfPlateEnabled) {
+                                        showPlateDialog = item
+                                    } else {
+                                        viewModel.addItemToCart(item, PlateType.FULL)
                                     }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                category.name?.let {
-                                    Text(
-                                        text = it,
-                                        style = MaterialTheme.typography.titleLarge
-                                    )
+                                },
+                                onIncrement = {
+                                    if (item.isHalfPlateEnabled) {
+                                        showCustomizationDialogItem = item
+                                    } else {
+                                        viewModel.incrementItem(item, PlateType.FULL)
+                                    }
+                                },
+                                onDecrement = {
+                                    if (item.isHalfPlateEnabled) {
+                                        showCustomizationDialogItem = item
+                                    } else {
+                                        viewModel.decrementItem(item, PlateType.FULL)
+                                    }
                                 }
-                                Icon(
-                                    imageVector = if (expandedCategories[catIndex] == true)
-                                        Icons.Default.KeyboardArrowUp
-                                    else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = null
-                                )
-                            }
-                            Divider(thickness = 0.5.dp, color = Color.Gray.copy(alpha = 0.2f),
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp))
-
-                            if (expandedCategories[catIndex] == true) {
-                                val itemList = category.itemList.orEmpty()
-                                    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
-                                            itemList.forEachIndexed {index, item ->
-                                                val plateQuantities = viewModel.getItemPlateQuantities(item)
-                                                Column(
-                                                    modifier = Modifier
-                                                        .onGloballyPositioned { layoutCoordinates ->
-                                                            // Get the position of the item
-                                                            itemPositions[item as ItemList] = layoutCoordinates.positionInRoot().y
-                                                            windowHeight = layoutCoordinates.size.height
-                                                        }
-                                                ) {
-                                                    FoodListItem(
-                                                        item,
-                                                        onAddClicked = {
-                                                            selectedItem = item
-                                                            itemPositions[item]?.let { yPos ->
-                                                                val isBelow = yPos > (screenHeight * 0.9f) // Check if the position is below 70% of the screen height
-                                                                Log.d("Position", "Clicked at $yPos (${if (isBelow) "below" else "above"} 90%)")
-                                                                if (isBelow) {
-                                                                    coroutineScope.launch {
-                                                                        val offset = with(density) { 88.dp.toPx() }
-                                                                        listState.animateScrollBy(offset)
-                                                                    }
-                                                                }
-                                                            }
-                                                            if (item?.isHalfPlateEnabled == true) {
-                                                                showPlateDialog = item
-                                                            } else {
-                                                                viewModel.addItemToCart(
-                                                                    item,
-                                                                    PlateType.FULL
-                                                                ) // assuming full by default
-                                                                showCartDialog = true
-                                                                //plateQuantitiesStaggred = viewModel.getItemPlateQuantities(item).values.sum()
-                                                                totalCount = viewModel.getTotalItemCount()
-                                                                isBottomCartVisible = totalCount > 0
-                                                            }
-                                                        },
-                                                        onIncrement = {
-                                                            if (item?.isHalfPlateEnabled == true) {
-                                                                showCustomizationDialogItem = item
-                                                            } else {
-                                                                viewModel.incrementItem(item, PlateType.FULL)
-                                                                //plateQuantitiesStaggred = viewModel.getItemPlateQuantities(item).values.sum()
-                                                                totalCount = viewModel.getTotalItemCount()
-                                                            }
-                                                        },
-                                                        onDecrement = {
-                                                            if (item?.isHalfPlateEnabled == true) {
-                                                                showCustomizationDialogItem = item
-                                                            } else {
-                                                                viewModel.decrementItem(item, PlateType.FULL)
-                                                                //plateQuantitiesStaggred = viewModel.getItemPlateQuantities(item).values.sum()
-                                                                totalCount = viewModel.getTotalItemCount()
-                                                            }
-                                                        },
-                                                        quantity = plateQuantities.values.sum()
-                                                    )
-                                                    if (index == itemList.lastIndex) {
-                                                        Spacer(modifier = Modifier.height(20.dp)) // Adjust as needed
-                                                    } else {
-                                                        Divider(
-                                                            thickness = 0.5.dp,
-                                                            color = Color.Gray.copy(alpha = 0.1f),
-                                                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 20.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                    }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Floating Dropdown Button
-            Box(modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(
-                    end = 16.dp,
-                    bottom = if (isBottomCartVisible) 100.dp else 32.dp
-                )
-            ){
-                //.padding(bottom = if (isBottomCartVisible) 80.dp else 16.dp)) {
-                Column(horizontalAlignment = Alignment.End) {
-                    if (showDropdown) {
-                        DropdownMenu(
-                            expanded = true,
-                            onDismissRequest = { showDropdown = false },
-                            modifier = Modifier
-                                .width(300.dp) // Increase width
-                                .background(Color.Black, shape = RoundedCornerShape(8.dp)) // Black background with rounded corners
-                                .border(1.dp, Color.White, RoundedCornerShape(8.dp)) // Optional white border
-                        ) {
-                            dataList.forEachIndexed { catIndex, category ->
-                                val totalItemCount = category.itemList?.size ?: 0
-                                    DropdownMenuItem(
-                                        text = {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Text(text = category.name.orEmpty(), color = Color.White)
-                                                Text(text = totalItemCount.toString(), color = Color.White)
-                                            }
-                                        },
-                                        onClick = {
-                                            showDropdown = false
-                                            // +1 skips the session banner row when it is shown
-                                            scrollToIndex = catIndex + if (activeSessions.isNotEmpty()) 1 else 0
-
-                                        }
-                                    )
-                            }
-                        }
-                    }
-
-                    FloatingActionButton(
-                        onClick = { showDropdown = !showDropdown },
-                        containerColor = Color.Black,
-                        shape = CircleShape,
-                        modifier = Modifier.size(80.dp)
-                    ) {
-                        Column( horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.food_menu),
-                                contentDescription = "Menu",
-                                tint = Color.White
                             )
-                            Text(
-                                text = "Menu",
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-            }
-            if (isBottomCartVisible) {
-                val totalItemCount = viewModel.cartItems.values.sumOf { it.quantity }
-                BottomCartBar(itemCount = totalItemCount,navController = navController)
-            }
-            LaunchedEffect(scrollToIndex) {
-                scrollToIndex?.let { index ->
-                    snapshotFlow { listState.layoutInfo.totalItemsCount > index }
-                        .filter { it }
-                        .first() // wait until item is available
-                    listState.animateScrollToItem(index = index, scrollOffset = 0)
-                    scrollToIndex = null // Reset after scroll
-                }
-            }
-
-            LaunchedEffect(isBottomCartVisible) {
-                if (isBottomCartVisible) {
-                    val flatItemList = dataList.flatMap { it.itemList.orEmpty() }
-                    if (flatItemList.isNotEmpty() && selectedItem == flatItemList.last()) {
-                        coroutineScope.launch {
-                            delay(100)
-                            listState.animateScrollToItem(flatItemList.lastIndex)
                         }
                     }
                 }
             }
         }
 
+        // Menu button + cart bar, kept above the system navigation bar
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .onSizeChanged { size ->
+                    bottomOverlayHeight = with(density) { size.height.toDp() }
+                }
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            if (visibleCategories.isNotEmpty()) {
+                MenuJumpButton(
+                    categories = visibleCategories,
+                    onCategorySelected = { catIndex ->
+                        categoryHeaderIndex.getOrNull(catIndex)?.let { target ->
+                            coroutineScope.launch { listState.animateScrollToItem(target) }
+                        }
+                    }
+                )
+            }
+
+            if (totalCount > 0) {
+                Spacer(Modifier.height(12.dp))
+                CartBar(
+                    itemCount = totalCount,
+                    itemTotal = viewModel.getSubtotal(),
+                    onClick = { navController.navigate("cart") }
+                )
+            }
+        }
+    }
+
+    // ---------------- Half / full plate dialogs (same flow as before) ----------------
+    showCustomizationDialogItem?.let { item ->
+        CustomizationDialog(
+            item = item,
+            plateQuantities = viewModel.getItemPlateQuantities(item),
+            onDismiss = { showCustomizationDialogItem = null },
+            onIncrement = { type -> viewModel.incrementItem(item, type) },
+            onDecrement = { type -> viewModel.decrementItem(item, type) },
+            onAddNewType = {
+                showPlateDialog = item // open Half/Full dialog
+                showCustomizationDialogItem = null
+            }
+        )
+    }
+
+    showPlateDialog?.let { item ->
+        PortionDialog(
+            item = item,
+            onDismiss = { showPlateDialog = null },
+            onConfirm = { plate ->
+                viewModel.addItemToCart(item, plate)
+                showPlateDialog = null
+            }
+        )
     }
 }
 
-/*
+private fun filterByFoodType(
+    categories: List<CategoriesItem>,
+    vegOnly: Boolean,
+    nonVegOnly: Boolean
+): List<CategoriesItem> {
+    if (vegOnly == nonVegOnly) return categories
+    val wanted = if (vegOnly) FoodType.VEG else FoodType.NON_VEG
+    return categories
+        .map { category ->
+            category.copy(itemList = category.itemList.orEmpty().filter { foodTypeOf(it?.menuType) == wanted })
+        }
+        .filter { !it.itemList.isNullOrEmpty() }
+}
+
 @Composable
-fun FoodListItem1(
-    item: ItemList?,
-    onAddClicked: () -> Unit
+private fun SearchBar(hint: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 18.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(SearchBackground)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Search,
+            contentDescription = null,
+            tint = AppColors.TextPrimary,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = hint,
+            color = AppColors.TextSecondary,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun FoodTypeFilters(
+    vegOnly: Boolean,
+    nonVegOnly: Boolean,
+    onVegChange: (Boolean) -> Unit,
+    onNonVegChange: (Boolean) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 15.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .width(150.dp)
-                .height(150.dp) // Slightly taller to accommodate the overlap
-        ) {
-            item?.image?.asImageBitmap()?.let {
-                Image(
-                    bitmap = it,
-                    contentDescription = item.name,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp) // The actual image height
-                        .clip(RoundedCornerShape(15.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            }
+        FoodTypeToggle("VEG", "Veg", VegGreen, vegOnly, onVegChange)
+        Spacer(Modifier.width(20.dp))
+        FoodTypeToggle("NON_VEG", "Non-veg", NonVegRed, nonVegOnly, onNonVegChange)
+    }
+}
 
-            Button(
-                onClick = onAddClicked,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = 20.dp) // Push it downward to sit half inside, half outside
-                    .height(40.dp)
-                    .width(120.dp),
-                contentPadding = PaddingValues(0.dp),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                //border = BorderStroke(1.dp, Color.Gray),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
-            ) {
-                Text("ADD", fontSize = 15.sp, color = Color.Green)
+@Composable
+private fun FoodTypeToggle(
+    menuType: String,
+    label: String,
+    color: Color,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FoodTypeIcon(menuType)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            color = AppColors.TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.scale(0.75f),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = color,
+                checkedBorderColor = color,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFDADADA),
+                uncheckedBorderColor = Color(0xFFDADADA)
+            )
+        )
+    }
+}
+
+@Composable
+private fun CategoryHeader(name: String, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.Background)
+            .clickable(onClick = onToggle)
+            .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = name,
+            color = AppColors.TextPrimary,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+            contentDescription = if (expanded) "Collapse" else "Expand",
+            tint = AppColors.TextPrimary
+        )
+    }
+}
+
+@Composable
+private fun MenuItemRow(
+    item: ItemList,
+    quantity: Int,
+    showDivider: Boolean,
+    onAdd: () -> Unit,
+    onIncrement: () -> Unit,
+    onDecrement: () -> Unit
+) {
+    val isAvailable = item.isAvailable
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .alpha(if (isAvailable) 1f else 0.5f)
+        ) {
+            FoodImage(bitmap = item.image, size = 92.dp)
+
+            Spacer(Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row {
+                    FoodTypeIcon(item.menuType, modifier = Modifier.padding(top = 2.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = item.name.orEmpty(),
+                        color = AppColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = (item.price ?: 0.0).toRupeeText(),
+                        color = AppColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (!item.description.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = item.description,
+                        color = AppColors.TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 23.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    when {
+                        !isAvailable -> Text(
+                            text = "Unavailable",
+                            color = AppColors.TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(SearchBackground)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                        quantity == 0 -> AddButton(onClick = onAdd)
+                        else -> QuantityStepper(quantity, onDecrement, onIncrement)
+                    }
+                }
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        if (showDivider) {
+            HorizontalDivider(color = LightDivider, modifier = Modifier.padding(horizontal = 20.dp))
+        }
+    }
+}
 
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .weight(1f)
+@Composable
+private fun MenuJumpButton(categories: List<CategoriesItem>, onCategorySelected: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            shape = RoundedCornerShape(14.dp),
+            color = Color.Black,
+            shadowElevation = 6.dp
         ) {
-            item?.menuType?.let { type ->
-                val image = if (type == "VEG") R.drawable.veg_icon else R.drawable.nonveg_icon
-                Image(
-                    painter = painterResource(id = image),
-                    contentDescription = if (type == "VEG") "Veg" else "NON-VEG",
-                    modifier = Modifier.padding(5.dp)
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.RestaurantMenu,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Menu", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = AppColors.Background,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.width(260.dp)
+        ) {
+            categories.forEachIndexed { catIndex, category ->
+                DropdownMenuItem(
+                    text = {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = category.name.orEmpty(),
+                                color = AppColors.TextPrimary,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = category.itemList.orEmpty().size.toString(),
+                                color = AppColors.TextSecondary
+                            )
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        onCategorySelected(catIndex)
+                    }
                 )
             }
-            item?.name?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text("₹"+item?.price.toString(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(6.dp))
-            item?.description?.let {
+        }
+    }
+}
+
+@Composable
+private fun CartBar(itemCount: Int, itemTotal: Double, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Black,
+        shadowElevation = 8.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    // maxLines = 2,
+                    text = "$itemCount item${if (itemCount > 1) "s" else ""} · ${itemTotal.toRupeeText()}",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "From $restaurantName",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            Text(
+                text = "View Cart",
+                color = AppColors.Brand,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = AppColors.Brand
+            )
         }
     }
 }
 
-fun calculateGlobalIndex(
-    dataList: List<CategoriesItem>,
-    catIndex: Int,
-    subIndex: Int,
-    itemIndex: Int
-): Int {
-    var index = 0
-    dataList.forEachIndexed { i, cat ->
-        index++ // category row
-        if (i == catIndex) {
-            if (cat.subcategories != null) {
-                for (j in 0..subIndex) {
-                    index++ // subcategory row
-                    if (j == subIndex) {
-                        index += itemIndex // skip to our target item
-                        return index
-                    }
-                    val subItems = cat.subcategories[j]?.itemList ?: emptyList()
-                    index += subItems.size
+@Composable
+private fun PortionDialog(item: ItemList, onDismiss: () -> Unit, onConfirm: (PlateType) -> Unit) {
+    var selectedPlate by remember { mutableStateOf<PlateType?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AppColors.Background,
+        title = { Text("Choose Portion Size", fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text("Select portion size for ${item.name}", color = AppColors.TextSecondary)
+                Spacer(modifier = Modifier.height(12.dp))
+                PortionOption("Half Plate", item.halfPlatePrice, selectedPlate == PlateType.HALF) {
+                    selectedPlate = PlateType.HALF
+                }
+                PortionOption("Full Plate", item.price, selectedPlate == PlateType.FULL) {
+                    selectedPlate = PlateType.FULL
                 }
             }
-        } else {
-            cat.subcategories?.forEach { sub ->
-                index++ // subcategory row
-                index += sub?.itemList?.size ?: 0
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { selectedPlate?.let(onConfirm) },
+                enabled = selectedPlate != null
+            ) {
+                Text("Add to Cart", fontWeight = FontWeight.Bold, color = if (selectedPlate != null) AppColors.TextPrimary else AppColors.TextSecondary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = AppColors.TextSecondary)
             }
         }
-    }
-    return index
+    )
 }
 
-data class IndexedItem(
-    val catIndex: Int,
-    val subIndex: Int,
-    val itemIndex: Int,
-    val item: ItemList?
-)*/
+@Composable
+private fun PortionOption(label: String, price: Double?, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Start,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onSelect)
+            .padding(vertical = 4.dp)
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = onSelect,
+            colors = RadioButtonDefaults.colors(selectedColor = AppColors.Brand)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label, color = AppColors.TextPrimary)
+        Spacer(modifier = Modifier.weight(1f))
+        Text((price ?: 0.0).toRupeeText(), color = AppColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+    }
+}

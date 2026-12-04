@@ -1,32 +1,26 @@
 package com.example.mapapplication.components
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Divider
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,577 +32,296 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.viewmodel.HomeViewModel1
+import java.util.Locale
 
+private val DividerColor = Color(0xFFE6E6E6)
+
+/**
+ * Bottom 40% while an order is active: distance / ETA, order status + OTP,
+ * order summary and total. Same layout for every status; only the status text changes.
+ */
 @Composable
 fun OrderDetailsSection(
     state: HomeViewModel1.HomeUiState
 ) {
 
     val order = state.orderDetails ?: return
-    val orderStatus = state.orderStatus
 
     var showItemsDialog by remember {
         mutableStateOf(false)
     }
 
+    Column(modifier = Modifier.fillMaxSize()) {
+
+    // Everything except the total scrolls (the 40% panel is short on many phones)…
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp)
     ) {
 
-        // =========================================================
-        // TOP ETA + DISTANCE
-        // =========================================================
-
+        // ---------------- Distance | You'll reach in ----------------
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .height(IntrinsicSize.Min)
         ) {
-
-            // Distance
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-
-                Icon(
-                    imageVector = Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(16.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-
-                    Text(
-                        "Distance",
-                        fontSize = 10.sp,
-                        color = Color.Gray
-                    )
-
-                    Text(
-                        state.distanceText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Blue
-                    )
-                }
-            }
-
-            // ETA
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-
-                Icon(
-                    imageVector = Icons.Default.AccessTime,
-                    contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(16.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-
-                    Text(
-                        "You'll reach in",
-                        fontSize = 10.sp,
-                        color = Color.Gray
-                    )
-
-                    Text(
-                        state.etaText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF4CAF50)
-                    )
-                }
-            }
+            StatColumn(
+                label = "Distance",
+                value = state.distanceText,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(DividerColor)
+            )
+            StatColumn(
+                label = "You'll reach in",
+                value = state.etaText,
+                modifier = Modifier.weight(1f)
+            )
         }
 
-        Divider()
+        SectionDivider()
 
-        // =========================================================
-        // SCROLLABLE CONTENT
-        // =========================================================
+        // ---------------- Order status + OTP ----------------
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Order Status",
+                color = AppColors.TextSecondary,
+                fontSize = 14.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "Share this OTP with the waiter",
+                color = AppColors.TextSecondary,
+                fontSize = 14.sp
+            )
+        }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
+        Spacer(Modifier.height(4.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(
+                text = orderStatusLabel(state.orderStatus),
+                color = AppColors.TextPrimary,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = state.otp?.takeIf { it.isNotBlank() && it != "null" } ?: "----",
+                color = AppColors.TextPrimary,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 8.sp
+            )
+        }
 
-            // =====================================================
-            // ORDER STATUS CARD
-            // =====================================================
+        Spacer(Modifier.height(10.dp))
 
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color(0xFFFFF3E0)
-                )
-            ) {
+        Text(
+            text = "You may choose to come back after some time to check the status and arrival time.",
+            color = AppColors.TextSecondary,
+            fontSize = 14.sp,
+            lineHeight = 20.sp
+        )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+        SectionDivider()
 
-                    Text(
-                        text = "ORDER STATUS",
-                        fontSize = 12.sp,
-                        color = Color.Gray,
-                        letterSpacing = 1.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = orderStatus ?: "--",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = when (orderStatus?.lowercase()) {
-
-                            "completed" -> Color(0xFF4CAF50)
-
-                            "preparing" -> Color(0xFFFF9800)
-
-                            "accepted" -> Color(0xFF2196F3)
-
-                            "ready" -> Color(0xFF9C27B0)
-
-                            else -> Color.Black
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // =====================================================
-            // TITLE
-            // =====================================================
-
+        // ---------------- Order summary ----------------
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 text = "Order Summary",
+                color = AppColors.TextPrimary,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "View items (${order.totalItemCount})",
+                color = AppColors.TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier
+                    .clickable { showItemsDialog = true }
+                    .padding(vertical = 4.dp)
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        Text(
+            text = order.restaurantName,
+            color = AppColors.TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        if (!order.address.isNullOrBlank()) {
+            Text(
+                text = order.address,
+                color = AppColors.TextSecondary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+    }
+
+    // …and the total is pinned to the bottom, always visible above the navigation bar
+    HorizontalDivider(
+        color = DividerColor,
+        modifier = Modifier.padding(horizontal = 20.dp)
+    )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Total Amount",
+                color = AppColors.TextPrimary,
+                fontSize = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = order.totalAmount.toRupees(),
+                color = AppColors.TextPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // =====================================================
-            // RESTAURANT ROW
-            // =====================================================
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(
-                            Color.LightGray,
-                            RoundedCornerShape(8.dp)
-                        )
-                )
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-
-                    Text(
-                        order.restaurantName,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-
-                    Text(
-                        order.address ?: "",
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
-                }
-
-                Text(
-                    text = "View items (${order.totalItemCount})",
-                    color = Color.Blue,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable {
-                        showItemsDialog = true
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Divider()
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // =====================================================
-            // TOTAL AMOUNT
-            // =====================================================
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                Text(
-                    "Total Amount",
-                    modifier = Modifier.weight(1f),
-                    fontSize = 14.sp
-                )
-
-                Text(
-                    "₹ ${order.totalAmount}",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // =====================================================
-            // OTP CARD
-            // =====================================================
-
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color(0xFFE3F2FD)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-
-                        Text(
-                            "OTP",
-                            fontSize = 12.sp,
-                            color = Color.Blue
-                        )
-
-                        Text(
-                            state.otp ?: "--",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = Color.Blue
-                        )
-                    }
-
-                    Text(
-                        "Show this to restaurant",
-                        fontSize = 11.sp,
-                        color = Color.Blue
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 
-    // =============================================================
-    // ORDERED ITEMS DIALOG
-    // =============================================================
-
+    // ---------------- Ordered items dialog ----------------
     if (showItemsDialog) {
-
         AlertDialog(
-            onDismissRequest = {
-                showItemsDialog = false
-            },
-
+            onDismissRequest = { showItemsDialog = false },
+            containerColor = AppColors.Background,
             title = {
                 Text(
-                    "Ordered Items",
+                    text = "Ordered Items",
+                    color = AppColors.TextPrimary,
                     fontWeight = FontWeight.Bold
                 )
             },
-
             text = {
-
-                LazyColumn {
-
-                    items(order.orderedItems ?: emptyList()) { item ->
-
-                        Column(
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    items(order.orderedItems) { item ->
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 10.dp)
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-
-                                Column(
-                                    modifier = Modifier.weight(1f)
-                                ) {
-
-                                    Text(
-                                        text = item.itemName ?: "",
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp
-                                    )
-
-                                    Spacer(modifier = Modifier.height(2.dp))
-
-                                    Text(
-                                        text = "${item.plateType} × ${item.quantity}",
-                                        color = Color.Gray,
-                                        fontSize = 12.sp
-                                    )
-                                }
-
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "₹${item.rowTotal}",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
+                                    text = item.itemName,
+                                    color = AppColors.TextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    text = "${item.plateType.label()} × ${item.quantity}",
+                                    color = AppColors.TextSecondary,
+                                    fontSize = 13.sp
                                 )
                             }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Divider()
+                            Text(
+                                text = item.rowTotal.toRupees(),
+                                color = AppColors.TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
                         }
+                        HorizontalDivider(color = DividerColor)
                     }
                 }
             },
-
             confirmButton = {
-
-                TextButton(
-                    onClick = {
-                        showItemsDialog = false
-                    }
-                ) {
-                    Text("Close")
+                TextButton(onClick = { showItemsDialog = false }) {
+                    Text("Close", color = AppColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
     }
 }
 
-
-/*
 @Composable
-fun OrderDetailsSection(
-    state: HomeViewModel1.HomeUiState
-) {
-    val order = state.orderDetails ?: return
-
+private fun StatColumn(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)
+        modifier = modifier.padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
-        //  Distance + ETA
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp)
-        ) {
-
-            // Distance
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(16.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Distance", fontSize = 10.sp, color = Color.Gray)
-                    Text(
-                        state.distanceText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Blue
-                    )
-                }
-            }
-
-            // ETA
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AccessTime,
-                    contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(16.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("You'll reach in", fontSize = 10.sp, color = Color.Gray)
-                    Text(
-                        state.etaText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF4CAF50)
-                    )
-                }
-            }
-        }
-
-        Divider()
-
-        //  Scrollable Content
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-        ) {
-
-            // Title
-            Text(
-                text = "Order Summary",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            //  Restaurant Row
-            Row(verticalAlignment = Alignment.CenterVertically) {
-
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(Color.LightGray)
-                )
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        order.restaurantName ?: "",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-
-                    Text(
-                        "Restaurant location",
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
-                }
-
-                Text(
-                    text = "View items (${order.totalItemCount})",
-                    color = Color.Blue,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable {
-                        // 👉 You can expose callback later if needed
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Divider()
-            Spacer(modifier = Modifier.height(12.dp))
-
-            //  Total Amount
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Total Amount",
-                    modifier = Modifier.weight(1f),
-                    fontSize = 14.sp
-                )
-
-                Text(
-                    "₹ ${order.totalAmount}",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            //  OTP CARD
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "OTP",
-                            fontSize = 12.sp,
-                            color = Color.Blue
-                        )
-
-                        Text(
-                            state.otp?: "--", // ⚠️ replace with OTP when you connect it
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = Color.Blue
-                        )
-                    }
-
-                    Text(
-                        "Show this to restaurant",
-                        fontSize = 11.sp,
-                        color = Color.Blue
-                    )
-                }
-            }
-        }
+        Text(
+            text = label,
+            color = AppColors.TextSecondary,
+            fontSize = 14.sp
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            color = AppColors.TextPrimary,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 1
+        )
     }
-}*/
+}
+
+@Composable
+private fun SectionDivider() {
+    HorizontalDivider(
+        color = DividerColor,
+        modifier = Modifier.padding(vertical = 14.dp)
+    )
+}
+
+/**
+ * Backend status → label from the designs.
+ * CREATED → Order Placed, ACCEPTED → Order Accepted, PREPARED → Ready to Serve,
+ * COMPLETED → Completed (the order-completed dialog takes over right after).
+ * No status yet (just ordered) shows "Order Placed".
+ */
+private fun orderStatusLabel(rawStatus: String?): String {
+    return when (rawStatus?.trim()?.uppercase(Locale.ROOT)) {
+        null, "", "CREATED" -> "Order Placed"
+        "ACCEPTED" -> "Order Accepted"
+        "PREPARED" -> "Ready to Serve"
+        "COMPLETED" -> "Completed"
+        else -> rawStatus.trim().lowercase(Locale.ROOT)
+            .replaceFirstChar { it.titlecase(Locale.ROOT) }
+    }
+}
+
+/** 771.75 → "₹771.75" */
+private fun Double.toRupees(): String = "₹" + String.format(Locale.ENGLISH, "%.2f", this)
+
+/** HALF → "Half plate" */
+private fun Enum<*>.label(): String =
+    name.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) } + " plate"
