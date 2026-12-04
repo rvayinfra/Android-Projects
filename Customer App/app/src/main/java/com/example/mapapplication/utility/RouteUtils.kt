@@ -118,6 +118,78 @@ object RouteUtils {
     }
 
 
+    /**
+     * Keeps only restaurants still AHEAD of the user along the route.
+     * Once the user drives past a restaurant, reaching it needs a U-turn, so it is dropped.
+     * Pure geometry on the cached route: no API calls.
+     */
+    fun filterRestaurantsAhead(
+        restaurants: List<RecyclerData>,
+        routePoints: List<LatLng>,
+        currentLocation: LatLng?
+    ): List<RecyclerData> {
+
+        if (currentLocation == null || routePoints.size < 2) return restaurants
+
+        val projection = RouteProjection(routePoints)
+        val userAlong = projection.distanceAlong(currentLocation)
+
+        return restaurants.filter { restaurant ->
+            projection.distanceAlong(restaurant.locationPoint) > userAlong
+        }
+    }
+
+    /**
+     * Route projected once onto a flat plane (fine at ~50 km scale), so the user's and every
+     * restaurant's "distance along the route" are measured on the same scale.
+     */
+    private class RouteProjection(route: List<LatLng>) {
+
+        private val earthRadius = 6371000.0
+        private val origin = route.first()
+        private val cosLat = cos(Math.toRadians(origin.latitude))
+
+        private val xs = DoubleArray(route.size)
+        private val ys = DoubleArray(route.size)
+        /** Meters from route start to each point. */
+        private val cumulative = DoubleArray(route.size)
+
+        init {
+            route.forEachIndexed { i, p ->
+                xs[i] = Math.toRadians(p.longitude - origin.longitude) * earthRadius * cosLat
+                ys[i] = Math.toRadians(p.latitude - origin.latitude) * earthRadius
+                if (i > 0) {
+                    cumulative[i] = cumulative[i - 1] + hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+                }
+            }
+        }
+
+        /** Meters from route start to the point's nearest spot on the route. */
+        fun distanceAlong(point: LatLng): Double {
+            val px = Math.toRadians(point.longitude - origin.longitude) * earthRadius * cosLat
+            val py = Math.toRadians(point.latitude - origin.latitude) * earthRadius
+
+            var bestDistance = Double.MAX_VALUE
+            var bestAlong = 0.0
+
+            for (i in 0 until xs.size - 1) {
+                val dx = xs[i + 1] - xs[i]
+                val dy = ys[i + 1] - ys[i]
+                val lengthSquared = dx * dx + dy * dy
+                if (lengthSquared < 0.0001) continue
+
+                val t = (((px - xs[i]) * dx + (py - ys[i]) * dy) / lengthSquared).coerceIn(0.0, 1.0)
+                val distance = hypot(xs[i] + t * dx - px, ys[i] + t * dy - py)
+
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    bestAlong = cumulative[i] + t * (cumulative[i + 1] - cumulative[i])
+                }
+            }
+            return bestAlong
+        }
+    }
+
     private fun parseDuration(duration: String?): Int? {
         return duration
             ?.removeSuffix("s")

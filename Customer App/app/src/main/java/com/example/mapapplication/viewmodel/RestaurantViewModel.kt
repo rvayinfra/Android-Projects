@@ -17,7 +17,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mapapplication.model.childitems.CategoriesItem
 import com.example.mapapplication.model.childitems.ItemList
-import com.example.mapapplication.model.childitems.SubcategoriesItem
+import com.example.mapapplication.model.childitems.SessionTiming
+import com.example.mapapplication.model.menuList.SessionTimingResponse
 import com.example.mapapplication.model.data.OrderDetails
 import com.example.mapapplication.model.data.OrderedItem
 import com.example.mapapplication.model.menuList.CartItem
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,6 +60,14 @@ class RestaurantViewModel(
     private val _allItems = MutableLiveData<List<ItemList>>(emptyList())
     val allItems: LiveData<List<ItemList>> = _allItems
     var isReady by mutableStateOf(false)
+
+    // Session info from /getMenuList
+    private val _activeSessions = mutableStateOf<List<String>>(emptyList())
+    val activeSessions: State<List<String>> = _activeSessions
+    private val _nextSession = mutableStateOf<SessionTiming?>(null)
+    val nextSession: State<SessionTiming?> = _nextSession
+    private val _sessionTimings = mutableStateOf<List<SessionTiming>>(emptyList())
+    val sessionTimings: State<List<SessionTiming>> = _sessionTimings
 
     private val _cartItems = mutableStateMapOf<String, CartItem>()
     val cartItems : SnapshotStateMap<String, CartItem> = _cartItems
@@ -91,82 +101,89 @@ class RestaurantViewModel(
 
     fun List<CategoriesItem>.getAllItems(): List<ItemList> {
         return flatMap { category ->
-            category.subcategories.orEmpty().flatMap { subCat ->
-                subCat?.itemList.orEmpty().filterNotNull()
-            }
+            category.itemList.orEmpty().filterNotNull()
         }.distinctBy { it.menuId ?:""}
     }
 
 
+    /**
+     * /getMenuList returns categories[].itemList plus session info (activeSessions, nextSession,
+     * sessionTimings). Customers may only see/order items whose sessionAvailability is ALL_DAY
+     * (or null) or one of the activeSessions. The backend should already filter; we filter
+     * again so an out-of-session item can never be added to the cart.
+     */
     fun fetchMenuItemsListAPI(businessId: String?) {
         viewModelScope.launch {
+            // Clear the previous restaurant's session info
+            _activeSessions.value = emptyList()
+            _nextSession.value = null
+            _sessionTimings.value = emptyList()
             try {
                 val response = mainRepository.getMenuList(businessId)
                 if (response.isSuccessful) {
-                    response.body()?.menuListResonse?.menuItemList?.categories?.let { categories ->
-                        // 1️⃣ Map your categories/subcategories/items (without images)
-                        val tempList = categories.map { cat ->
-                            CategoriesItem(
-                                name = cat?.name,
-                                subcategories = cat?.subcategories?.map { subCat ->
-                                    SubcategoriesItem(
-                                        name = subCat?.name,
-                                        itemList = subCat?.itemList?.map { item ->
-                                            ItemList(
-                                                name = item?.name,
-                                                menuId = item?.id,
-                                                isAvailable = item?.isAvailable == true,
-                                                itemType = item?.itemType,
-                                                quantity = item?.quantity.toString(),
-                                                halfPlateQuantity = item?.halfPlateQuantity,
-                                                menuType = item?.menutype,
-                                                description = item?.description,
-                                                isHalfPlateEnabled = item?.isHalfPlateEnabled == true,
-                                                halfPlateDescription = item?.halfPlateDescription,
-                                                price = item?.price,
-                                                ingredients = item?.ingredients,
-                                                halfPlatePrice = item?.halfPlatePrice,
-                                                category = item?.category,
-                                                subcategory = item?.subcategory,
-                                                imageId = item?.images?.firstOrNull()?.id,
-                                                image = null
-                                            )
-                                        }
-                                    )
-                                }
-                            )
-                        }
+                    val menu =response.body()?.menuListResonse?.menuItemList
+                    val active = menu?.activeSessions.orEmpty().filterNotNull().map { it.uppercase() }
+                    _activeSessions.value = active
+                    _nextSession.value = menu?.nextSession?.toSessionTiming()
+                    _sessionTimings.value =
+                        menu?.sessionTimings.orEmpty().mapNotNull { it?.toSessionTiming() }
 
-                        // 2️⃣ Immediately update UI (without waiting for images)
-                        _dataList.value = tempList
-                        _allItems.value = tempList.getAllItems()
-                        isReady = true
-
-                        // 3️⃣ Start image downloads in parallel (non-blocking)
-                        launch {
-                            tempList.forEachIndexed { catIndex, category ->
-                                category.subcategories?.forEachIndexed { subIndex, subCat ->
-                                    subCat?.itemList?.forEachIndexed { itemIndex, item ->
-                                        launch(Dispatchers.IO) {
-                                            val bitmap = downloadMenuItemImageAPI(
-                                                item?.menuId,
-                                                item?.imageId,
-                                                businessId,
-                                                mainRepository
-                                            )
-                                            bitmap?.let {
-                                                // Update image for this specific item
-                                                updateItemImage(catIndex, subIndex, itemIndex, it)
-                                            }
-                                        }
-                                    }
-                                }
+                    val categories = menu?.categories.orEmpty()
+                    // 1️⃣ Map categories/items (without images), dropping empty categories
+                    val tempList = categories.filterNotNull().map { cat ->
+                        CategoriesItem(
+                            name = cat.name,
+                            itemList = cat.itemList.orEmpty().filterNotNull()
+                                .filter { isInActiveSession(it.sessionAvailability, active) }
+                                .map { item ->
+                                ItemList(
+                                    name = item.name,
+                                    menuId = item.id,
+                                    isAvailable = item.isAvailable == true,
+                                    quantity = item.quantity.toString(),
+                                    halfPlateQuantity = item.halfPlateQuantity,
+                                    menuType = item.menutype,
+                                    description = item.description,
+                                    isHalfPlateEnabled = item.isHalfPlateEnabled == true,
+                                    halfPlateDescription = item.halfPlateDescription,
+                                    price = item.price,
+                                    ingredients = item.ingredients,
+                                    halfPlatePrice = item.halfPlatePrice,
+                                    category = item.category,
+                                    sessionAvailability = item.sessionAvailability,
+                                    imageId = item.images?.firstOrNull()?.id,
+                                    image = null
+                                )
                             }
+                        )
+                    }.filter { !it.itemList.isNullOrEmpty() }
+
+                    // 2️⃣ Immediately update UI (without waiting for images)
+                    _dataList.value = tempList
+                    _allItems.value = tempList.getAllItems()
+
+                    // 3️⃣ Download images in parallel; apply each result on the main thread
+                    tempList.getAllItems().forEach { item ->
+                        launch {
+                            val bitmap = withContext(Dispatchers.IO) {
+                                downloadMenuItemImageAPI(
+                                    item.menuId,
+                                    item.imageId,
+                                    businessId,
+                                    mainRepository
+                                )
+                            }
+                            bitmap?.let { updateItemImage(item.menuId, it) }
                         }
                     }
+                } else {
+                    Log.e("MenuAPI", "Failed response: ${response.code()}")
                 }
             } catch (e: Exception) {
                 Log.e("Exception", "Coroutine Exception $e")
+            } finally {
+                // Show the menu (or the empty state) instead of an endless spinner
+                isReady = true
             }
         }
     }
@@ -235,37 +252,26 @@ class RestaurantViewModel(
 
 
 
-    private fun updateItemImage(catIndex: Int, subIndex: Int, itemIndex: Int, bitmap: Bitmap) {
-        val currentList = _dataList.value.toMutableList()
+    private fun isInActiveSession(sessionAvailability: String?, activeSessions: List<String>): Boolean {
+        val session = sessionAvailability?.uppercase()
+        return session.isNullOrBlank() || session == "ALL_DAY" || session in activeSessions
+    }
 
-        val updatedCategory = currentList[catIndex].copy(
-            subcategories = currentList[catIndex].subcategories?.toMutableList()?.also { subList ->
-                val subCategory = subList[subIndex]
-                subList[subIndex] = subCategory?.copy(
-                    itemList = subCategory.itemList?.toMutableList()?.also { itemList ->
-                        val item = itemList[itemIndex]
-                        itemList[itemIndex] = item?.copy(image = bitmap)
-                    }
-                )
-            }
-        )
-        currentList[catIndex] = updatedCategory
-        _dataList.value = currentList
+    private fun SessionTimingResponse.toSessionTiming(): SessionTiming? =
+        session?.let { SessionTiming(it.uppercase(), open, close) }
 
-        _allItems.postValue(currentList.getAllItems())
-        //_allItems.value = currentList.getAllItems()
-/*
-        val updatedItem = currentList[catIndex]
-            .subcategories?.get(subIndex)
-            ?.itemList?.get(itemIndex)
-
-        updatedItem?.let { item ->
-            _allItems.postValue(
-                _allItems.value?.map {
-                    if (it.menuId == item.menuId) item else it
+    /** Must be called on the main thread so concurrent image results don't overwrite each other. */
+    private fun updateItemImage(menuId: String?, bitmap: Bitmap) {
+        if (menuId == null) return
+        val updatedList = _dataList.value.map { category ->
+            category.copy(
+                itemList = category.itemList?.map { item ->
+                    if (item?.menuId == menuId) item.copy(image = bitmap) else item
                 }
             )
-        }*/
+        }
+        _dataList.value = updatedList
+        _allItems.value = updatedList.getAllItems()
     }
 
 
@@ -343,6 +349,16 @@ class RestaurantViewModel(
                         response.body()?.createOrderResponse?.verificationCode.toString()
                     )
                     triggerPayment()
+                } else {
+                    // Backend rejects orders when the restaurant is closed or an item
+                    // is outside the current session.
+                    val error = response.errorBody()?.string()
+                    Log.e("CreateOrder", "Failed ${response.code()}: $error")
+                    Toast.makeText(
+                        context,
+                        "Couldn't place the order. The restaurant may be closed or some items aren't available right now.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             } catch (e : Exception){
                 Log.e("Exception", "createOrderRequest Exception $e")

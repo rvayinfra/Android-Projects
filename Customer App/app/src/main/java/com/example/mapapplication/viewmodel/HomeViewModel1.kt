@@ -58,6 +58,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import com.example.mapapplication.repositories.RouteMatrixEta
+import com.example.mapapplication.repositories.RoutesFieldMask
+import com.google.maps.android.PolyUtil
 import java.io.BufferedInputStream
 import kotlin.compareTo
 
@@ -114,7 +119,7 @@ class HomeViewModel1(
     private var locationJob: Job? = null
 
     private var pendingRestaurants: List<RecyclerData> = emptyList()
-    private var isProcessingRestaurants = false
+    private val isProcessingRestaurants = java.util.concurrent.atomic.AtomicBoolean(false)
     private val imageCache =
         mutableMapOf<String, Bitmap>()
     private val visibleRestaurantCache =
@@ -138,13 +143,21 @@ class HomeViewModel1(
     private var lastEtaLocation: LatLng? = null
     private val MIN_DISTANCE_FOR_ETA_UPDATE = 500f // 500 meters
 
-    private val ETA_PARALLELISM = 3
-
     private var shouldRefreshVisibleRestaurantEta = false
 
-    private val UI_BATCH_SIZE = 5
+    // ---- Google Routes call budget ----
+    /** Re-fetch the route only if this old (traffic may have changed the best path)… */
+    private val ROUTE_MAX_AGE_MS = 10 * 60_000L
+    /** …or if the user is this far off the cached route. */
+    private val OFF_ROUTE_TOLERANCE_METERS = 75.0
+    @Volatile private var routeFetchInFlight = false
+    @Volatile private var lastRouteFetchTime = 0L
+    @Volatile private var routeFetchedForDestination: LatLng? = null
 
-    private var pendingUiUpdates = 0
+    /** Set false to rely only on the geometric left-side filter (no per-restaurant calls). */
+    private val VERIFY_SIDE_WITH_ROUTES_API = true
+    private val uTurnVerdictCache = mutableMapOf<String, Boolean>()
+    private val sideCheckLimiter = Semaphore(4)
 
     //private var completionHandled = false
     private val _orderCompletedEvent = MutableSharedFlow<Unit>(
@@ -278,6 +291,10 @@ class HomeViewModel1(
             it.copy(destination = destination)
         }
 
+        // Side-of-road verdicts belong to the old route
+        uTurnVerdictCache.clear()
+        rejectedRestaurantCache.clear()
+
         fetchRoute()
 
         startNavigationTracking()
@@ -291,9 +308,9 @@ class HomeViewModel1(
 
             while (isActive) {
 
-                fetchRoute()
+                refreshRouteAndRestaurants()
 
-                delay(30_000)
+                delay(ROUTE_INTERVAL)
             }
         }
     }
@@ -466,9 +483,16 @@ class HomeViewModel1(
                     }
 
 // Filter restaurants physically on LEFT side
-                    val newList = RouteUtils.filterLeftSideRestaurants(
+                    val leftSide = RouteUtils.filterLeftSideRestaurants(
                         restaurants = apiRestaurants,
                         routePoints = routePoints
+                    )
+
+// Drop restaurants the user has already driven past (they'd need a U-turn)
+                    val newList = RouteUtils.filterRestaurantsAhead(
+                        restaurants = leftSide,
+                        routePoints = routePoints,
+                        currentLocation = _uiState.value.currentLocation ?: originLatLng
                     )
 
                     val oldRestaurants = _uiState.value.restaurants
@@ -497,9 +521,11 @@ class HomeViewModel1(
                     //pendingRestaurants = mergedList
                     val fetchedIds =
                         newList.mapNotNull { it.id }.toSet()
-                    visibleRestaurantCache.keys.removeIf {
+                    val removedVisible = visibleRestaurantCache.keys.removeIf {
                         it !in fetchedIds
                     }
+                    // Passed / out-of-area restaurants disappear now, even if no new ETA batch runs
+                    if (removedVisible) updateRestaurantUi()
 
                     rejectedRestaurantCache.keys.removeIf {
                         it !in fetchedIds
@@ -624,18 +650,8 @@ class HomeViewModel1(
                 val current = LatLng(location.latitude, location.longitude)
                 val destination = _uiState.value.destination ?: return@collect
 
-                val now = System.currentTimeMillis()
-                // FIRST CALL SHOULD HAPPEN IMMEDIATELY
-               /* if (lastFetchTime != 0L &&
-                    now - lastFetchTime < FETCH_INTERVAL
-                ) {
-                    return@collect
-                }*/
-                if (now - lastFetchTime < FETCH_INTERVAL) return@collect
-
-                lastFetchTime = now
-
-                fetchRestaurants(current, destination)
+                // Shared throttle with the route loop: at most one fetch per FETCH_INTERVAL
+                refreshRestaurants(current, destination)
             }
         }
     }
@@ -652,80 +668,107 @@ class HomeViewModel1(
 
     private fun processPendingRestaurants() {
 
-        if (isProcessingRestaurants) return
-
         if (pendingRestaurants.isEmpty()) return
 
         val current =
             _uiState.value.currentLocation ?: return
 
-        isProcessingRestaurants = true
+        // Atomic: called from both IO (fetchRestaurants) and Main, so a plain check-then-set
+        // could start two matrix batches for the same restaurants.
+        if (!isProcessingRestaurants.compareAndSet(false, true)) return
 
         viewModelScope.launch {
 
-            val restaurants = pendingRestaurants.toList()
+            try {
+                val candidates = pendingRestaurants
+                    .filter { it.id != null }
+                    .distinctBy { it.id }
 
-            pendingRestaurants = emptyList()
+                pendingRestaurants = emptyList()
 
-            lastEtaLocation = current
+                // On a 500 m refresh, drop restaurants the user has passed since the last fetch
+                // (the old code found these via the per-restaurant U-turn re-check).
+                val restaurants = RouteUtils.filterRestaurantsAhead(
+                    candidates,
+                    _uiState.value.route,
+                    current
+                )
+                val passedIds = candidates.mapNotNull { it.id } - restaurants.mapNotNull { it.id }.toSet()
+                passedIds.forEach { visibleRestaurantCache.remove(it) }
 
-        /*Below is Batch Updating Restaurants instead of all request simultaniously*/
-            coroutineScope {
+                lastEtaLocation = current
 
-                restaurants
-                    .chunked(ETA_PARALLELISM)
-                    .forEach { batch ->
-
-                        batch
-                            .map { restaurant ->
-
-                                async {
-
-                                    val etaResult =
-                                        getEtaOnly(
-                                            current,
-                                            restaurant.locationPoint
-                                        )
-
-                                    val minutes =
-                                        etaResult.durationSeconds?.div(60)
-
-                                    val updatedRestaurant =
-                                        restaurant.copy(
-
-                                            estimatedTime =
-                                                minutes?.let { "$it min" }
-                                                    ?: restaurant.estimatedTime,
-
-                                            distanceInMeters =
-                                                etaResult.distanceMeters?.toFloat()
-                                                    ?: restaurant.distanceInMeters,
-
-                                            requiresUTurn =
-                                                etaResult.requiresUTurn,
-
-                                            etaProcessed = true
-                                        )
-
-                                    processRestaurant(updatedRestaurant)
-                                }
-                            }
-                            .awaitAll()
+                // ONE batched Route Matrix request gives every ETA, and in parallel we run the
+                // side-of-road check only for restaurants we haven't checked yet.
+                val (etas, uTurnVerdicts) = coroutineScope {
+                    val etaDeferred = async {
+                        RouteMatrixEta.computeEtas(
+                            repository,
+                            current,
+                            restaurants.map { it.id!! to it.locationPoint }
+                        )
                     }
-            }
+                    val uTurnDeferred = async { resolveUTurnVerdicts(current, restaurants) }
+                    etaDeferred.await() to uTurnDeferred.await()
+                }
 
-            if (pendingUiUpdates > 0) {
+                restaurants.forEach { restaurant ->
+                    val eta = etas[restaurant.id]
+                    processRestaurant(
+                        restaurant.copy(
+                            estimatedTime = eta?.durationSeconds?.div(60)?.let { "$it min" }
+                                ?: restaurant.estimatedTime,
+                            distanceInMeters = eta?.distanceMeters?.toFloat()
+                                ?: restaurant.distanceInMeters,
+                            requiresUTurn = uTurnVerdicts[restaurant.id]
+                                ?: restaurant.requiresUTurn,
+                            etaProcessed = true
+                        )
+                    )
+                }
 
+                // One UI emission for the whole batch
                 updateRestaurantUi()
-
-                pendingUiUpdates = 0
+            } finally {
+                isProcessingRestaurants.set(false)
+                shouldRefreshVisibleRestaurantEta = false
             }
 
-            isProcessingRestaurants = false
-
-            shouldRefreshVisibleRestaurantEta = false
-
+            // Restaurants that arrived while this batch was running
+            if (pendingRestaurants.isNotEmpty()) processPendingRestaurants()
         }
+    }
+
+    /**
+     * Whether reaching each restaurant needs a U-turn ("Destination will be on the right").
+     * The answer depends on which side of the road the restaurant is on, which doesn't change
+     * as the user drives along the same route, so each restaurant is checked once per
+     * destination and cached. Refreshes reuse the cache and make no extra calls.
+     */
+    private suspend fun resolveUTurnVerdicts(
+        origin: LatLng,
+        restaurants: List<RecyclerData>
+    ): Map<String, Boolean> {
+
+        if (!VERIFY_SIDE_WITH_ROUTES_API) return emptyMap()
+
+        val unchecked = restaurants.filter { it.id !in uTurnVerdictCache }
+
+        coroutineScope {
+            unchecked.map { restaurant ->
+                async {
+                    sideCheckLimiter.withPermit {
+                        restaurant.id!! to checkRequiresUTurn(origin, restaurant.locationPoint)
+                    }
+                }
+            }.awaitAll()
+        }.forEach { (id, verdict) ->
+            if (verdict != null) uTurnVerdictCache[id] = verdict
+        }
+
+        return restaurants.mapNotNull { r ->
+            uTurnVerdictCache[r.id]?.let { r.id!! to it }
+        }.toMap()
     }
 
     private fun refreshVisibleRestaurantEtas() {
@@ -784,15 +827,6 @@ class HomeViewModel1(
             )
 
         visibleRestaurantCache[id] = finalRestaurant
-
-        pendingUiUpdates++
-
-        if (pendingUiUpdates >= UI_BATCH_SIZE) {
-
-            updateRestaurantUi()
-
-            pendingUiUpdates = 0
-        }
 
         if (finalRestaurant.image == null) {
 
@@ -1318,6 +1352,10 @@ class HomeViewModel1(
         val origin = state.currentLocation ?: return
         val destination = state.destination ?: return
 
+        // Don't fire a second identical request while one is running
+        if (routeFetchInFlight) return
+        routeFetchInFlight = true
+
         viewModelScope.launch(Dispatchers.IO) {
 
             try {
@@ -1327,7 +1365,10 @@ class HomeViewModel1(
                     destination
                 )
 
-                val response = repository.getNewDirections(request)
+                val response = repository.getNewDirections(
+                    request,
+                    RoutesFieldMask.ROUTE_POLYLINE
+                )
 
                 if (response.isSuccessful) {
 
@@ -1357,41 +1398,14 @@ class HomeViewModel1(
                         return@launch
                     }
 
-                    // Calculate zoom points
-                    val zoomPoints = findZoomLevelPoints(
-                        origin,
-                        decoded
-                    )
+                    lastRouteFetchTime = System.currentTimeMillis()
+                    routeFetchedForDestination = destination
 
-                    // Calculate polygon
-                    val polygon = findPointsWithinRadius(
-                        origin,
-                        decoded
-                    )
+                    _uiState.update { it.copy(route = decoded) }
+                    updateRouteWindow(origin, decoded)
 
-                    // Split traveled and remaining route
-                    val routeSplit = updateVisibleRoute(
-                        origin,
-                        decoded
-                    )
-
-                    // Update UI
-                    _uiState.update { current ->
-
-                        current.copy(
-                            route = decoded,
-                            zoomLevelPoints = zoomPoints,
-                            polygonPoints = polygon,
-                            traveledRoute = routeSplit.first,
-                            remainingRoute = routeSplit.second
-                        )
-                    }
-
-                    // Fetch restaurants after route is ready
-                    fetchRestaurants(
-                        origin,
-                        destination
-                    )
+                    // New route geometry: always refresh restaurants
+                    refreshRestaurants(origin, destination, force = true)
 
                     Log.d(
                         TAG,
@@ -1410,86 +1424,109 @@ class HomeViewModel1(
             } catch (e: Exception) {
 
                 Log.e(TAG, "Route fetching failed", e)
+            } finally {
+                routeFetchInFlight = false
             }
         }
     }
 
+    /**
+     * Called every [ROUTE_INTERVAL]. Calls Google only when the cached route is unusable
+     * (missing, for another destination, user went off it, or older than [ROUTE_MAX_AGE_MS]).
+     * Otherwise it moves the restaurant search window along the cached route locally.
+     */
+    private fun refreshRouteAndRestaurants() {
 
-    suspend fun getEtaOnly(
+        val state = _uiState.value
+        val origin = state.currentLocation ?: return
+        val destination = state.destination ?: return
+        val route = state.route
+
+        val needsNewRoute =
+            route.size < 2 ||
+                    routeFetchedForDestination != destination ||
+                    System.currentTimeMillis() - lastRouteFetchTime > ROUTE_MAX_AGE_MS ||
+                    !PolyUtil.isLocationOnPath(origin, route, true, OFF_ROUTE_TOLERANCE_METERS)
+
+        if (needsNewRoute) {
+            fetchRoute() // also refreshes restaurants when it lands
+        } else {
+            updateRouteWindow(origin, route)
+            refreshRestaurants(origin, destination)
+        }
+    }
+
+    /** Recomputes zoom points, search polygon and traveled/remaining split from the cached route. */
+    private fun updateRouteWindow(origin: LatLng, route: List<LatLng>) {
+
+        val routeSplit = updateVisibleRoute(origin, route)
+
+        // Use only the part of the route still AHEAD of the user. The cached route starts
+        // where it was fetched, so the full route would center the search box behind the user.
+        val ahead = routeSplit.second.ifEmpty { route }
+        val zoomPoints = findZoomLevelPoints(origin, ahead)
+        val polygon = findPointsWithinRadius(origin, ahead)
+
+        _uiState.update { current ->
+            current.copy(
+                zoomLevelPoints = zoomPoints,
+                polygonPoints = polygon,
+                traveledRoute = routeSplit.first,
+                remainingRoute = routeSplit.second
+            )
+        }
+    }
+
+    /**
+     * Single entry point for the backend restaurant list, so the route loop and the
+     * location-driven loop don't both fetch within the same [FETCH_INTERVAL].
+     */
+    private fun refreshRestaurants(
+        origin: LatLng,
+        destination: LatLng,
+        force: Boolean = false
+    ) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastFetchTime < FETCH_INTERVAL) return
+        lastFetchTime = now
+        fetchRestaurants(origin, destination)
+    }
+
+
+    /**
+     * Side-of-road check for one restaurant. Asks only for step instructions and uses
+     * TRAFFIC_UNAWARE: traffic doesn't change which side the restaurant is on, and the
+     * request is cheaper and faster. ETAs come from the batched matrix instead.
+     *
+     * @return null when the call fails, so the result isn't cached and is retried next time.
+     */
+    private suspend fun checkRequiresUTurn(
         origin: LatLng,
         destination: LatLng
-    ): EtaResult = withContext(Dispatchers.IO) {
+    ): Boolean? = withContext(Dispatchers.IO) {
 
         try {
+            val request = createRoutesRequest(origin, destination)
+                .copy(routingPreference = "TRAFFIC_UNAWARE")
 
-            val request = createRoutesRequest(
-                origin,
-                destination
+            val response = repository.getNewDirections(
+                request,
+                RoutesFieldMask.STEP_INSTRUCTIONS
             )
-
-            val response = repository.getNewDirections(request)
 
             if (response.isSuccessful) {
-
-                val route = response.body()
-                    ?.routes
-                    ?.firstOrNull()
-
-                val leg = route
-                    ?.legs
-                    ?.firstOrNull()
-
-                // Convert duration from "300s" to 300
-                val durationSeconds = parseDuration(
-                    leg?.duration ?: route?.duration
-                )
-
-                // Distance in meters
-                val distanceMeters =
-                    leg?.distanceMeters ?: route?.distanceMeters
-
-                // Check destination instruction
-                val requiresUTurn = requiresUTurn(route)
-
-                EtaResult(
-                    durationSeconds = durationSeconds,
-                    distanceMeters = distanceMeters,
-                    requiresUTurn = requiresUTurn
-                )
-
+                requiresUTurn(response.body()?.routes?.firstOrNull())
             } else {
-
                 Log.e(
                     TAG,
-                    "ETA Routes API error: ${response.code()} - " +
-                            response.errorBody()?.string()
+                    "Side check error: ${response.code()} - " + response.errorBody()?.string()
                 )
-
-                EtaResult(
-                    durationSeconds = null,
-                    distanceMeters = null,
-                    requiresUTurn = false
-                )
+                null
             }
-
         } catch (e: Exception) {
-
-            Log.e(TAG, "ETA fetching failed", e)
-
-            EtaResult(
-                durationSeconds = null,
-                distanceMeters = null,
-                requiresUTurn = false
-            )
+            Log.e(TAG, "Side check failed", e)
+            null
         }
-    }
-
-
-    private fun parseDuration(duration: String?): Int? {
-        return duration
-            ?.removeSuffix("s")
-            ?.toDoubleOrNull()
-            ?.toInt()
     }
 
 

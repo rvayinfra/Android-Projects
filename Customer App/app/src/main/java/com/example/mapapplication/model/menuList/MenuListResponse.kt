@@ -23,25 +23,38 @@ data class ImagesItemReseponse(
 data class MenuItemListResponse(
 
 	@field:SerializedName("categories")
-	val categories: List<CategoriesItemResponse?>? = null
+	val categories: List<CategoriesItemResponse?>? = null,
+
+	/** Sessions currently open, e.g. ["LUNCH"]. Empty when the restaurant is between sessions. */
+	@field:SerializedName("activeSessions")
+	val activeSessions: List<String?>? = null,
+
+	@field:SerializedName("nextSession")
+	val nextSession: SessionTimingResponse? = null,
+
+	@field:SerializedName("sessionTimings")
+	val sessionTimings: List<SessionTimingResponse?>? = null
 )
 
-data class SubcategoriesItemResponse(
+data class SessionTimingResponse(
 
-	@field:SerializedName("name")
-	val name: String? = null,
+	/** BREAKFAST, LUNCH or DINNER */
+	@field:SerializedName("session")
+	val session: String? = null,
 
-	@field:SerializedName("itemList")
-	val itemList: List<ItemListItemResponse?>? = null
+	/** "HH:mm" */
+	@field:SerializedName("open")
+	val open: String? = null,
+
+	/** "HH:mm" */
+	@field:SerializedName("close")
+	val close: String? = null
 )
 
 data class ItemListItemResponse(
 
 	@field:SerializedName("isAvailable")
 	val isAvailable: Boolean? = null,
-
-	@field:SerializedName("itemType")
-	val itemType: String? = null,
 
 	@field:SerializedName("images")
 	val images: List<ImagesItemReseponse?>? = null,
@@ -82,8 +95,9 @@ data class ItemListItemResponse(
 	@field:SerializedName("category")
 	val category: String? = null,
 
-	@field:SerializedName("subcategory")
-	val subcategory: String? = null
+	/** BREAKFAST, LUNCH, DINNER or ALL_DAY; null is treated as ALL_DAY */
+	@field:SerializedName("sessionAvailability")
+	val sessionAvailability: String? = null
 )
 
 data class CategoriesItemResponse(
@@ -91,8 +105,8 @@ data class CategoriesItemResponse(
 	@field:SerializedName("name")
 	val name: String? = null,
 
-	@field:SerializedName("subcategories")
-	val subcategories: List<SubcategoriesItemResponse?>? = null
+	@field:SerializedName("itemList")
+	val itemList: List<ItemListItemResponse?>? = null
 )
 
 data class MenuListResonse(

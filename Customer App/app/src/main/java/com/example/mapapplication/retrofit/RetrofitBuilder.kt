@@ -1,6 +1,7 @@
 package com.example.mapapplication.retrofit
 
 import TokenAuthenticator
+import com.example.mapapplication.BuildConfig
 import com.google.gson.GsonBuilder
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -12,8 +13,10 @@ import retrofit2.converter.simplexml.SimpleXmlConverterFactory
 
 object RetrofitBuilder {
 
+    // Full body logging is slow (buffers + prints every response); debug builds only
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+        level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY
+        else HttpLoggingInterceptor.Level.NONE
     }
     private val retrofit by lazy {
 

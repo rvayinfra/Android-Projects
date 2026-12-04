@@ -13,7 +13,9 @@ import com.example.mapapplication.model.requests.BusinessListRequest
 import com.example.mapapplication.model.requests.CouponValidateRequest
 import com.example.mapapplication.model.requests.CreateOrderRequest
 import com.example.mapapplication.model.requests.LoginTokenRequest
+import com.example.mapapplication.model.requests.RouteMatrixRequest
 import com.example.mapapplication.model.requests.RoutesRequest
+import com.example.mapapplication.model.responses.RouteMatrixElement
 import com.example.mapapplication.model.requests.SignUpRequest
 import com.example.mapapplication.model.requests.UpdateETARequest
 import com.example.mapapplication.model.responses.BusinessListResponse
@@ -78,20 +80,31 @@ class MainRepository(private val context: Context) {
     }
 
 
+    /**
+     * computeRoutes. Pass the smallest [fieldMask] the caller needs: Google bills and
+     * computes less, and the response is much smaller (steps are the bulk of it).
+     */
     suspend fun getNewDirections(
-        request: RoutesRequest
+        request: RoutesRequest,
+        fieldMask: String
     ): Response<RoutesResponse> {
 
         return RetrofitBuilder.googleRoutesApiInterface.computeRoutes(
             request = request,
-            apiKey = "AIzaSyCsjK1W91subfMhiX4yywS7jPoyrS5FRS0",
-            fieldMask = "routes.distanceMeters," +
-                    "routes.duration," +
-                    "routes.polyline.encodedPolyline," +
-                    "routes.legs.distanceMeters," +
-                    "routes.legs.duration," +
-                    "routes.legs.steps.navigationInstruction.instructions," +
-                    "routes.legs.steps.navigationInstruction.maneuver"
+            apiKey = GOOGLE_ROUTES_API_KEY,
+            fieldMask = fieldMask
+        )
+    }
+
+    /** Batch ETA for 1 origin x N destinations in a single request. */
+    suspend fun computeRouteMatrix(
+        request: RouteMatrixRequest
+    ): Response<List<RouteMatrixElement>> {
+
+        return RetrofitBuilder.googleRoutesApiInterface.computeRouteMatrix(
+            request = request,
+            apiKey = GOOGLE_ROUTES_API_KEY,
+            fieldMask = RoutesFieldMask.MATRIX_ETA
         )
     }
 

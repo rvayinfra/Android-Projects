@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.repositories.MainRepository
+import com.example.mapapplication.repositories.RoutesFieldMask
 import com.google.android.gms.location.*
 import com.google.android.gms.maps.model.LatLng
 import com.google.gson.Gson
@@ -41,8 +42,18 @@ class EtaUpdateService : Service() {
     private var orderId: String? = null
     private var selectedRestaurant: RecyclerData? = null
 
-    private val UPDATE_INTERVAL_MS = 10000L  // 10 second
+    private val UPDATE_INTERVAL_MS = 10000L  // 10 second (backend update cadence)
     private var etaUpdateJob: Job? = null
+
+    // Google Routes call budget
+    private val MIN_GOOGLE_INTERVAL_MS = 30_000L
+    private val MAX_GOOGLE_INTERVAL_MS = 60_000L
+    private val MIN_MOVE_FOR_REFRESH_METERS = 300f
+    private var lastGoogleEtaSeconds: Int? = null
+    private var lastGoogleEtaTime = 0L
+    private var lastGoogleAttemptTime = 0L
+    private var lastGoogleLocation: LatLng? = null
+    private var lastDistanceText: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -81,10 +92,19 @@ class EtaUpdateService : Service() {
 
                 if (currentLocation != null && destination != null) {
 
-                    val etaSeconds = fetchEtaFromGoogle(
-                        origin = currentLocation,
-                        destination = destination
-                    )
+                    val etaSeconds = if (shouldCallGoogle(currentLocation)) {
+                        lastGoogleAttemptTime = System.currentTimeMillis()
+                        fetchEtaFromGoogle(
+                            origin = currentLocation,
+                            destination = destination
+                        )?.also {
+                            lastGoogleEtaSeconds = it
+                            lastGoogleEtaTime = System.currentTimeMillis()
+                            lastGoogleLocation = currentLocation
+                        } ?: estimateEtaLocally()
+                    } else {
+                        estimateEtaLocally()
+                    }
 
                     if (etaSeconds != null) {
                         sendEtaToBackend(orderId, etaSeconds)
@@ -94,6 +114,40 @@ class EtaUpdateService : Service() {
                 delay(UPDATE_INTERVAL_MS)
             }
         }
+    }
+
+    /**
+     * Google is called at most every [MAX_GOOGLE_INTERVAL_MS] (traffic refresh), or after
+     * [MIN_GOOGLE_INTERVAL_MS] if the user moved [MIN_MOVE_FOR_REFRESH_METERS]. The 10 s
+     * ticks in between send a local estimate: 1–2 Google calls/min instead of 6.
+     */
+    private fun shouldCallGoogle(current: LatLng): Boolean {
+        val sinceLastAttempt = System.currentTimeMillis() - lastGoogleAttemptTime
+
+        // No ETA yet (first run or failures): retry, but back off by the min interval
+        if (lastGoogleEtaSeconds == null) {
+            return lastGoogleAttemptTime == 0L || sinceLastAttempt >= MIN_GOOGLE_INTERVAL_MS
+        }
+        if (sinceLastAttempt >= MAX_GOOGLE_INTERVAL_MS) return true
+        if (sinceLastAttempt < MIN_GOOGLE_INTERVAL_MS) return false
+
+        val last = lastGoogleLocation ?: return true
+        val moved = FloatArray(1)
+        Location.distanceBetween(
+            last.latitude, last.longitude,
+            current.latitude, current.longitude,
+            moved
+        )
+        return moved[0] >= MIN_MOVE_FOR_REFRESH_METERS
+    }
+
+    /** Last Google ETA minus the time elapsed since it was fetched. */
+    private fun estimateEtaLocally(): Int? {
+        val base = lastGoogleEtaSeconds ?: return null
+        val elapsedSeconds = ((System.currentTimeMillis() - lastGoogleEtaTime) / 1000).toInt()
+        val estimate = (base - elapsedSeconds).coerceAtLeast(0)
+        lastDistanceText?.let { broadcastEta(formatEta(estimate), it) }
+        return estimate
     }
 
     /*private fun startEtaUpdateLoop() {
@@ -343,7 +397,7 @@ class EtaUpdateService : Service() {
                 destination
             )
 
-            val response = repo.getNewDirections(request)
+            val response = repo.getNewDirections(request, RoutesFieldMask.ETA_ONLY)
 
             if (response.isSuccessful) {
 
@@ -369,6 +423,7 @@ class EtaUpdateService : Service() {
                     val etaText = formatEta(etaSeconds)
 
                     val distanceText = formatDistance(distanceMeters)
+                    lastDistanceText = distanceText
 
                     broadcastEta(
                         etaText,

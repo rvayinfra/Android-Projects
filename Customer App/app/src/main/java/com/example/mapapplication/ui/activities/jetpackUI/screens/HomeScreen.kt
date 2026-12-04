@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.mapapplication.R
 import com.example.mapapplication.model.childitems.ItemList
+import com.example.mapapplication.model.childitems.toSessionLabel
 import com.example.mapapplication.ui.Theme.BottleGreen
 import com.example.mapapplication.utility.PlateType
 import com.example.mapapplication.viewmodel.RestaurantViewModel
@@ -117,11 +118,13 @@ fun StartRendering(viewModel: RestaurantViewModel, businessId: String, navContro
 @Composable
 fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
     val dataList by viewModel.dataList
+    val activeSessions by viewModel.activeSessions
+    val nextSession by viewModel.nextSession
+    val sessionTimings by viewModel.sessionTimings
     val allItemsData = viewModel.allItems
     var searchText by remember { mutableStateOf("") }
 
     val expandedCategories = remember { mutableStateMapOf<Int, Boolean>() }
-    val expandedSubCategories = remember { mutableStateMapOf<Pair<Int, Int>, Boolean>() }
     var showDropdown by remember { mutableStateOf(false) }
     var scrollToIndex by remember { mutableStateOf<Int?>(null) }
     val listState = rememberLazyListState()
@@ -143,11 +146,6 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
     LaunchedEffect(dataList) {
         dataList.forEachIndexed { categoryIndex, category ->
             expandedCategories[categoryIndex] = true
-           category.subcategories?.let { subList ->
-               subList.forEachIndexed { subIndex, _ ->
-                   expandedSubCategories[categoryIndex to subIndex] = true
-               }
-           }
         }
     }
 
@@ -397,6 +395,38 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
                     bottom = if (isBottomCartVisible) 88.dp else 0.dp
                 )*/
             ) {
+                if (activeSessions.isNotEmpty()) {
+                    item {
+                        val label = activeSessions.joinToString(" & ") { it.toSessionLabel() }
+                        val closesAt = sessionTimings
+                            .filter { it.session in activeSessions }
+                            .mapNotNull { it.close }
+                            .maxOrNull()
+                        Text(
+                            text = "Serving $label menu" + (closesAt?.let { " · till $it" } ?: ""),
+                            color = BottleGreen,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+                if (dataList.isEmpty()) {
+                    item {
+                        val next = nextSession
+                        Text(
+                            text = if (activeSessions.isEmpty() && next != null) {
+                                "Not serving right now. ${next.session.toSessionLabel()} starts at ${next.open.orEmpty()}."
+                            } else {
+                                "No items are available right now."
+                            },
+                            color = Color.Gray,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp)
+                        )
+                    }
+                }
                 dataList.forEachIndexed { catIndex, category ->
                     item {
                         Column {
@@ -427,37 +457,9 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp))
 
                             if (expandedCategories[catIndex] == true) {
-                                category.subcategories?.forEachIndexed { subIndex, subCategory ->
-                                    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp)) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    val key = Pair(catIndex, subIndex)
-                                                    expandedSubCategories[key] =
-                                                        !(expandedSubCategories[key] ?: false)
-                                                }
-                                                .padding(10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            subCategory?.name?.let {
-                                                Text(
-                                                    text = it,
-                                                    style = MaterialTheme.typography.titleMedium
-                                                )
-                                            }
-                                            Icon(
-                                                imageVector = if (expandedSubCategories[catIndex to subIndex] == true)
-                                                    Icons.Default.KeyboardArrowUp
-                                                else Icons.Default.KeyboardArrowDown,
-                                                contentDescription = null
-                                            )
-                                        }
-
-
-                                        if (expandedSubCategories[catIndex to subIndex] == true) {
-                                            subCategory?.itemList?.forEachIndexed {index, item ->
+                                val itemList = category.itemList.orEmpty()
+                                    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+                                            itemList.forEachIndexed {index, item ->
                                                 val plateQuantities = viewModel.getItemPlateQuantities(item)
                                                 Column(
                                                     modifier = Modifier
@@ -514,7 +516,7 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
                                                         },
                                                         quantity = plateQuantities.values.sum()
                                                     )
-                                                    if (index == subCategory.itemList.lastIndex) {
+                                                    if (index == itemList.lastIndex) {
                                                         Spacer(modifier = Modifier.height(20.dp)) // Adjust as needed
                                                     } else {
                                                         Divider(
@@ -525,9 +527,7 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
                                                     }
                                                 }
                                             }
-                                        }
                                     }
-                                }
                             }
                         }
                     }
@@ -554,8 +554,7 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
                                 .border(1.dp, Color.White, RoundedCornerShape(8.dp)) // Optional white border
                         ) {
                             dataList.forEachIndexed { catIndex, category ->
-                                val totalItemCount = category.subcategories?.sumOf { it?.itemList?.size?: 0 } ?: 0
-                               // category.subcategories?.forEachIndexed { subIndex, subCategory ->
+                                val totalItemCount = category.itemList?.size ?: 0
                                     DropdownMenuItem(
                                         text = {
                                             Row(
@@ -568,11 +567,11 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
                                         },
                                         onClick = {
                                             showDropdown = false
-                                            scrollToIndex = catIndex
+                                            // +1 skips the session banner row when it is shown
+                                            scrollToIndex = catIndex + if (activeSessions.isNotEmpty()) 1 else 0
 
                                         }
                                     )
-                               // }
                             }
                         }
                     }
@@ -614,11 +613,8 @@ fun CustomLayout(viewModel: RestaurantViewModel, navController: NavController) {
 
             LaunchedEffect(isBottomCartVisible) {
                 if (isBottomCartVisible) {
-                    val flatItemList = dataList
-                        .flatMap { it.subcategories.orEmpty() } // handles null subcategories
-                        .filterNotNull()                         // removes null SubcategoriesItem
-                        .flatMap { it.itemList.orEmpty() }
-                    if (selectedItem?.equals(flatItemList.get(flatItemList.lastIndex)) == true) {
+                    val flatItemList = dataList.flatMap { it.itemList.orEmpty() }
+                    if (flatItemList.isNotEmpty() && selectedItem == flatItemList.last()) {
                         coroutineScope.launch {
                             delay(100)
                             listState.animateScrollToItem(flatItemList.lastIndex)
