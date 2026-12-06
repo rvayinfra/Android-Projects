@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.example.mapapplication.R
 import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.ui.activities.jetpackUI.skeleton.RestaurantShimmer
 import com.example.mapapplication.viewmodel.HomeViewModel1
 import kotlinx.coroutines.delay
@@ -158,9 +159,7 @@ fun BottomSection(
 private fun SheetTitle(text: String) {
     Text(
         text = text,
-        color = AppColors.TextPrimary,
-        fontSize = 19.sp,
-        fontWeight = FontWeight.SemiBold,
+        style = AppTextStyles.SheetHeading,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
     )
 }
@@ -175,18 +174,14 @@ private fun WelcomeContent() {
     ) {
         Text(
             text = "Welcome to rVay!",
-            color = AppColors.TextPrimary,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold
+            style = AppTextStyles.LandingHeading
         )
 
         Spacer(Modifier.height(8.dp))
 
         Text(
             text = "Enter your destination to discover the best restaurants along your route.",
-            color = AppColors.TextSecondary,
-            fontSize = 16.sp,
-            lineHeight = 22.sp
+            style = AppTextStyles.LandingSubtitle
         )
 
         Spacer(Modifier.height(28.dp))
@@ -226,11 +221,8 @@ private fun FeatureBadge(@DrawableRes iconRes: Int, label: String) {
 
         Text(
             text = label,
-            color = AppColors.TextPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            lineHeight = 18.sp
+            style = AppTextStyles.LandingPointLabel,
+            textAlign = TextAlign.Center
         )
     }
 }

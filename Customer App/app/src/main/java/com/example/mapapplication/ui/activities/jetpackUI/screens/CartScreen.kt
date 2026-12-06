@@ -57,6 +57,7 @@ import com.example.mapapplication.components.toRupeeText
 import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.model.menuList.CartItem
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.utility.PlateType
 import com.example.mapapplication.viewmodel.RestaurantViewModel
 
@@ -106,9 +107,7 @@ fun CartScreen(
                 Column {
                     Text(
                         text = "Your Order",
-                        color = AppColors.OnBrand,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        style = AppTextStyles.CartTitle
                     )
                     val subtitle = listOfNotNull(
                         restaurantNameOrNull(),
@@ -117,8 +116,8 @@ fun CartScreen(
                     if (subtitle.isNotEmpty()) {
                         Text(
                             text = subtitle,
+                            style = AppTextStyles.CartHeaderSubtitle,
                             color = AppColors.OnBrand.copy(alpha = 0.75f),
-                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -234,16 +233,13 @@ private fun CartItemRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = AppColors.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTextStyles.CartItemName,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${cartItem.unitPrice().toRupeeText()} each",
-                    color = AppColors.TextSecondary,
-                    fontSize = 13.sp
+                    style = AppTextStyles.CartUnitPrice
                 )
             }
             Spacer(Modifier.width(10.dp))
@@ -251,9 +247,7 @@ private fun CartItemRow(
         }
         Text(
             text = cartItem.rowTotal().toRupeeText(),
-            color = AppColors.TextPrimary,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
+            style = AppTextStyles.CartItemTotal,
             modifier = Modifier
                 .align(Alignment.End)
                 .padding(top = 6.dp)
@@ -275,7 +269,7 @@ private fun OutlinedPill(icon: ImageVector, label: String, onClick: () -> Unit) 
         ) {
             Icon(icon, contentDescription = null, tint = AppColors.Brand, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(label, color = AppColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(label, style = AppTextStyles.CartRowTitle)
         }
     }
 }
@@ -310,9 +304,7 @@ private fun CouponCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (appliedCode == null) "Coupons" else "Coupon applied: $appliedCode",
-                    color = AppColors.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    style = AppTextStyles.CartRowTitle
                 )
                 Text(
                     text = if (appliedCode == null) {
@@ -320,8 +312,9 @@ private fun CouponCard(
                     } else {
                         "You save ${discount.toRupeeText()}"
                     },
-                    color = if (appliedCode == null) AppColors.TextSecondary else VegGreen,
-                    fontSize = 13.sp
+                    style = AppTextStyles.CartRowSubtitle,
+                    // Applied state (not designed yet) keeps its green "You save" text
+                    color = if (appliedCode == null) AppColors.PlaceholderGrey else VegGreen
                 )
             }
             if (appliedCode == null) {
@@ -346,9 +339,7 @@ private fun BillSummary(itemTotal: Double, discount: Double, gst: Double, toPay:
     Column(modifier = Modifier.padding(top = 22.dp)) {
         Text(
             text = "Bill Summary",
-            color = AppColors.TextPrimary,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold
+            style = AppTextStyles.CartSectionHeading
         )
         Spacer(Modifier.height(10.dp))
         Column(
@@ -374,7 +365,7 @@ private fun BillRow(
     label: String,
     value: String,
     bold: Boolean = false,
-    valueColor: Color = AppColors.TextPrimary
+    valueColor: Color = AppColors.Black
 ) {
     Row(
         modifier = Modifier
@@ -384,16 +375,13 @@ private fun BillRow(
     ) {
         Text(
             text = label,
-            color = if (bold) AppColors.TextPrimary else AppColors.TextSecondary,
-            fontSize = if (bold) 16.sp else 14.sp,
-            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            style = if (bold) AppTextStyles.BillToPay else AppTextStyles.BillLabel,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = value,
-            color = valueColor,
-            fontSize = if (bold) 16.sp else 14.sp,
-            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
+            style = if (bold) AppTextStyles.BillToPay else AppTextStyles.BillValue,
+            color = valueColor
         )
     }
 }
@@ -418,16 +406,11 @@ private fun PlaceOrderBar(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = total.toRupeeText(),
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                    style = AppTextStyles.BarTotal
                 )
                 Text(
                     text = "TOTAL",
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.sp
+                    style = AppTextStyles.BarCaption
                 )
             }
             Surface(
@@ -440,7 +423,7 @@ private fun PlaceOrderBar(
                     modifier = Modifier.padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Place Order", color = AppColors.OnBrand, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Place Order", style = AppTextStyles.PlaceOrderLabel)
                     Spacer(Modifier.width(4.dp))
                     Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = AppColors.OnBrand)
                 }

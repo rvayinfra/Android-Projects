@@ -84,6 +84,8 @@ import com.example.mapapplication.model.childitems.ItemList
 import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.model.childitems.toSessionLabel
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppFonts
+import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.utility.PlateType
 import com.example.mapapplication.utility.toDistanceText
 import com.example.mapapplication.viewmodel.RestaurantViewModel
@@ -175,9 +177,7 @@ private fun MenuHeader(name: String, restaurant: RecyclerData?, onBack: () -> Un
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = name,
-                        color = AppColors.TextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.MenuRestaurantName,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -187,8 +187,7 @@ private fun MenuHeader(name: String, restaurant: RecyclerData?, onBack: () -> Un
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            color = AppColors.TextSecondary,
-                            fontSize = 13.sp,
+                            style = AppTextStyles.MenuCuisine,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -207,18 +206,18 @@ private fun MenuHeader(name: String, restaurant: RecyclerData?, onBack: () -> Un
                         Text(
                             text = buildAnnotatedString {
                                 // TODO: no rating in the business API yet; same placeholder as the map list
-                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("4.2") }
+                                withStyle(AppTextStyles.MenuMetaValue) { append("4.2") }
                                 if (restaurant != null) {
                                     append("  •  ")
                                     append(restaurant.distanceInMeters.toDistanceText())
                                 }
                                 restaurant?.estimatedTime.etaOrNull()?.let { eta ->
                                     append("  •  ETA ")
-                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(eta) }
+                                    withStyle(AppTextStyles.MenuMetaValue) { append(eta) }
                                 }
                             },
-                            color = AppColors.TextPrimary,
-                            fontSize = 13.sp,
+                            // Distance, "ETA" and separators grey; rating and ETA value black (spans)
+                            style = AppTextStyles.MenuMetaLabel,
                             maxLines = 1
                         )
                     }
@@ -485,8 +484,7 @@ private fun SearchBar(hint: String, onClick: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text(
             text = hint,
-            color = AppColors.TextSecondary,
-            fontSize = 15.sp,
+            style = AppTextStyles.MenuSearchHint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -530,9 +528,7 @@ private fun FoodTypeToggle(
         Spacer(Modifier.width(6.dp))
         Text(
             text = label,
-            color = AppColors.TextPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium
+            style = AppTextStyles.MenuToggleLabel
         )
         Switch(
             checked = checked,
@@ -562,9 +558,7 @@ private fun CategoryHeader(name: String, expanded: Boolean, onToggle: () -> Unit
     ) {
         Text(
             text = name,
-            color = AppColors.TextPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
+            style = AppTextStyles.MenuSectionHeading,
             modifier = Modifier.weight(1f)
         )
         Icon(
@@ -603,9 +597,7 @@ private fun MenuItemRow(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = item.name.orEmpty(),
-                        color = AppColors.TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTextStyles.MenuDishName,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -613,9 +605,7 @@ private fun MenuItemRow(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = (item.price ?: 0.0).toRupeeText(),
-                        color = AppColors.TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        style = AppTextStyles.MenuDishPrice
                     )
                 }
 
@@ -623,6 +613,7 @@ private fun MenuItemRow(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = item.description,
+                        fontFamily = AppFonts.NotoSans, // spec: Noto Sans for descriptive text
                         color = AppColors.TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -681,7 +672,7 @@ private fun MenuJumpButton(categories: List<CategoriesItem>, onCategorySelected:
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Menu", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Menu", style = AppTextStyles.MenuButtonLabel)
             }
         }
 
@@ -734,23 +725,18 @@ private fun CartBar(itemCount: Int, itemTotal: Double, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "$itemCount item${if (itemCount > 1) "s" else ""} · ${itemTotal.toRupeeText()}",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    style = AppTextStyles.CartBarSummary
                 )
                 Text(
                     text = "From $restaurantName",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
+                    style = AppTextStyles.CartBarSource,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Text(
                 text = "View Cart",
-                color = AppColors.Brand,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                style = AppTextStyles.CartBarAction
             )
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowRight,

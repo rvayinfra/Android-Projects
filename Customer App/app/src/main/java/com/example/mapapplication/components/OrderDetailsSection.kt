@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.viewmodel.HomeViewModel1
 import java.util.Locale
 
@@ -99,14 +100,12 @@ fun OrderDetailsSection(
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = "Order Status",
-                color = AppColors.TextSecondary,
-                fontSize = 14.sp,
+                style = AppTextStyles.OrderSmallLabel,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = "Share this OTP with the waiter",
-                color = AppColors.TextSecondary,
-                fontSize = 14.sp
+                style = AppTextStyles.OrderSmallLabel
             )
         }
 
@@ -118,9 +117,7 @@ fun OrderDetailsSection(
         ) {
             Text(
                 text = orderStatusLabel(state.orderStatus),
-                color = AppColors.TextPrimary,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.OrderStatus,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -128,10 +125,7 @@ fun OrderDetailsSection(
             Spacer(Modifier.width(12.dp))
             Text(
                 text = state.otp?.takeIf { it.isNotBlank() && it != "null" } ?: "----",
-                color = AppColors.TextPrimary,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 8.sp
+                style = AppTextStyles.OrderOtp
             )
         }
 
@@ -139,8 +133,7 @@ fun OrderDetailsSection(
 
         Text(
             text = "You may choose to come back after some time to check the status and arrival time.",
-            color = AppColors.TextSecondary,
-            fontSize = 14.sp,
+            style = AppTextStyles.OrderMessage,
             lineHeight = 20.sp
         )
 
@@ -153,16 +146,12 @@ fun OrderDetailsSection(
         ) {
             Text(
                 text = "Order Summary",
-                color = AppColors.TextPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.OrderSectionTitle,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = "View items (${order.totalItemCount})",
-                color = AppColors.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                style = AppTextStyles.OrderLink,
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier
                     .clickable { showItemsDialog = true }
@@ -174,16 +163,13 @@ fun OrderDetailsSection(
 
         Text(
             text = order.restaurantName,
-            color = AppColors.TextPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold
+            style = AppTextStyles.OrderRestaurantName
         )
 
         if (!order.address.isNullOrBlank()) {
             Text(
                 text = order.address,
-                color = AppColors.TextSecondary,
-                fontSize = 13.sp,
+                style = AppTextStyles.OrderAddress,
                 lineHeight = 18.sp
             )
         }
@@ -204,15 +190,12 @@ fun OrderDetailsSection(
         ) {
             Text(
                 text = "Total Amount",
-                color = AppColors.TextPrimary,
-                fontSize = 16.sp,
+                style = AppTextStyles.OrderTotalLabel,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = order.totalAmount.toRupees(),
-                color = AppColors.TextPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+                style = AppTextStyles.OrderAmount
             )
         }
     }
@@ -279,15 +262,12 @@ private fun StatColumn(label: String, value: String, modifier: Modifier = Modifi
     ) {
         Text(
             text = label,
-            color = AppColors.TextSecondary,
-            fontSize = 14.sp
+            style = AppTextStyles.OrderSmallLabel
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = value,
-            color = AppColors.TextPrimary,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Medium,
+            style = AppTextStyles.OrderMetricValue,
             textAlign = TextAlign.Center,
             maxLines = 1
         )

@@ -14,8 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,12 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTextStyles
 
 /* Components of the new design (orange brand, pill shapes). */
 
@@ -38,7 +37,8 @@ val PillShape = RoundedCornerShape(percent = 50)
 
 /**
  * Orange pill button with a trailing arrow, e.g. "Get OTP →".
- * While [loading] it shows a spinner and ignores taps.
+ * Spec: height 56, radius 28, fill Brand Orange, no shadow; Poppins SemiBold 19 black,
+ * 10 gap to the arrow. While [loading] it shows a spinner and ignores taps.
  */
 @Composable
 fun BrandButton(
@@ -56,20 +56,28 @@ fun BrandButton(
         shape = PillShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = AppColors.Brand,
-            contentColor = AppColors.OnBrand
-        )
+            contentColor = AppColors.Black
+        ),
+        elevation = null,
     ) {
         if (loading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(22.dp),
-                color = AppColors.OnBrand,
+                color = AppColors.Black,
                 strokeWidth = 2.dp
             )
         } else {
-            Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(text, style = AppTextStyles.ButtonLabel)
             if (showArrow) {
-                Spacer(Modifier.width(10.dp))
-                Icon(Icons.Filled.ArrowForward, contentDescription = null)
+                // The Material glyph has ~4 dp of padding inside its 24 dp box,
+                // so 6 + 4 gives the spec's 10 dp gap.
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    Icons.Rounded.ArrowForward,
+                    contentDescription = null,
+                    tint = AppColors.Black,
+                    modifier = Modifier.size(24.dp)
+                )
             }
         }
     }
@@ -89,47 +97,57 @@ fun PhoneNumberField(
     maxLength: Int = 10,
     isError: Boolean = false,
 ) {
-    val textStyle = TextStyle(color = AppColors.TextPrimary, fontSize = 17.sp)
+    val textStyle = AppTextStyles.PhoneInput
     BasicTextField(
         value = value,
         onValueChange = { onValueChange(it.filter(Char::isDigit).take(maxLength)) },
         singleLine = true,
         textStyle = textStyle,
-        cursorBrush = SolidColor(AppColors.Brand),
+        cursorBrush = SolidColor(AppColors.Black),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .height(58.dp),
         decorationBox = { inner ->
+            // Spec: height 58, radius 29, border 1.5 black, white fill, inner padding 0 16.
             Row(
                 modifier = Modifier
-                    .background(AppColors.Background, PillShape)
+                    .background(AppColors.White, PillShape)
                     .border(
                         width = 1.5.dp,
-                        color = if (isError) AppColors.Error else AppColors.InputBorder,
+                        color = if (isError) AppColors.Error else AppColors.Black,
                         shape = PillShape
                     )
-                    .padding(horizontal = 18.dp),
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(countryCode, style = textStyle)
+                Text(countryCode, style = AppTextStyles.CountryCode)
+                // Spec chevron is 14 x 8 with a 7 gap; at 28 dp the Material glyph is
+                // ~11 x 8 with ~8.5 dp of built-in padding, so no extra spacer before it.
                 Icon(
-                    Icons.Filled.KeyboardArrowDown,
+                    Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = AppColors.TextPrimary,
-                    modifier = Modifier.size(20.dp)
+                    tint = AppColors.Black,
+                    modifier = Modifier.size(28.dp)
                 )
-                Spacer(Modifier.width(10.dp))
+                // 12 dp right padding in the spec, minus the glyph's own padding.
+                Spacer(Modifier.width(4.dp))
                 Box(
                     Modifier
-                        .width(1.dp)
+                        .width(1.5.dp)
                         .height(26.dp)
-                        .background(AppColors.InputBorder)
+                        .background(AppColors.Black)
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
-                        Text(placeholder, style = textStyle, color = AppColors.TextSecondary, maxLines = 1)
+                        Text(
+                            placeholder,
+                            style = textStyle,
+                            color = AppColors.PlaceholderGrey,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     inner()
                 }

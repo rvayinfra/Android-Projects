@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.utility.toDistanceText
 
 private val CardShape = RoundedCornerShape(16.dp)
@@ -85,9 +86,7 @@ fun RestaurantItem(
 
                 Text(
                     text = item.name.orEmpty(),
-                    color = AppColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
+                    style = AppTextStyles.RestaurantName,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -99,8 +98,7 @@ fun RestaurantItem(
                     MetaText(Icons.Filled.Star, "4.2")
                     Text(
                         text = "  ·  ",
-                        color = AppColors.TextSecondary,
-                        fontSize = 14.sp
+                        style = AppTextStyles.RestaurantMeta
                     )
                     MetaText(Icons.Outlined.LocationOn, item.distanceInMeters.toDistanceText())
                 }
@@ -161,8 +159,7 @@ private fun MetaText(icon: ImageVector, text: String) {
         Spacer(Modifier.width(4.dp))
         Text(
             text = text,
-            color = AppColors.TextPrimary,
-            fontSize = 14.sp,
+            style = AppTextStyles.RestaurantMeta,
             maxLines = 1
         )
     }

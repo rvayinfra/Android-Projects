@@ -14,8 +14,18 @@ import androidx.compose.ui.graphics.Color
  * have no new design yet (Splash, SignUp).
  */
 object AppColors {
-    // ---- New design ----
-    val Brand = Color(0xFFFFAA00)            // orange header + primary buttons
+    // ---- Spec palette (Login spec, section 2) ----
+    val Brand = Color(0xFFFFA900)            // Brand Orange: screen background, primary buttons
+    val Black = Color(0xFF000000)            // text, borders, icons, tagline pill
+    val White = Color(0xFFFFFFFF)            // logo, tagline text, sheet, icon tiles
+    val PlaceholderGrey = Color(0xFF6B6B6B)  // input placeholder
+    val SecondaryGrey = Color(0xFF444444)    // terms / secondary copy
+    val Grey800 = Color(0xFF333333)          // Cart spec: bill labels
+    val BarCaptionGrey = Color(0xFFCFCFCF)   // Cart spec: "TOTAL" on the black bar
+    /** Feature-tile shadow: rgba(120,70,0,0.18). */
+    val TileShadow = Color(0x2E784600)
+
+    // ---- New design (pre-spec values, still used by other screens) ----
     val OnBrand = Color(0xFF111111)          // text/icons on orange
     val Background = Color(0xFFFFFFFF)       // white sheet
     val TextPrimary = Color(0xFF111111)

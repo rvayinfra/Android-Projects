@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +35,7 @@ import com.example.mapapplication.components.common.BrandButton
 import com.example.mapapplication.components.common.FieldError
 import com.example.mapapplication.components.common.PhoneNumberField
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.ui.Theme.AppTheme
 import com.example.mapapplication.utility.Constants
 import com.example.mapapplication.utility.ObserveLiveData
@@ -82,27 +86,23 @@ fun LoginScreen(
     onCreateAccountClick: () -> Unit,
     mobileErrorMessage: String? = null,
 ) {
+    // Spec: terms sit 36 above the screen's bottom edge. The sheet already pads for the
+    // navigation bar, so only the remainder is added here.
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val termsBottomPadding = maxOf(36.dp - navBarBottom, 12.dp)
+
     AuthScaffold(showFeatures = true) {
+        // Sheet padding: 28 top, 20 left and right.
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 28.dp)
         ) {
-            Spacer(Modifier.height(28.dp))
-            Text(
-                text = "Get Started",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppColors.TextPrimary
-            )
+            Text(text = "Get Started", style = AppTextStyles.ScreenHeading)
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Enter your mobile number to get an OTP.",
-                fontSize = 15.sp,
-                color = AppColors.TextPrimary
-            )
+            Text(text = "Enter your mobile number to get an OTP.", style = AppTextStyles.Subtitle)
             Spacer(Modifier.height(20.dp))
 
             PhoneNumberField(
@@ -115,22 +115,21 @@ fun LoginScreen(
                 visible = mobileErrorVisible,
                 modifier = Modifier.padding(start = 20.dp, top = 4.dp)
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
 
             BrandButton(text = "Get OTP", onClick = onLoginClick, loading = loading)
 
             // Not in the design: kept so SignUp stays reachable (was "Create Account").
+            // Styled with the spec's body font so it doesn't stand out.
             Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center
             ) {
-                Text("New to Rvay? ", fontSize = 14.sp, color = AppColors.TextSecondary)
+                Text("New to Rvay? ", style = AppTextStyles.Subtitle.copy(color = AppColors.SecondaryGrey, fontSize = 14.sp))
                 Text(
                     text = "Create Account",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppColors.TextPrimary,
+                    style = AppTextStyles.Subtitle.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
                     textDecoration = TextDecoration.Underline,
                     modifier = Modifier.clickable(onClick = onCreateAccountClick)
                 )
@@ -138,28 +137,31 @@ fun LoginScreen(
             Spacer(Modifier.height(24.dp))
         }
 
+        // Pinned to the bottom of the sheet; 24 left and right.
         TermsFooter(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = termsBottomPadding)
         )
     }
 }
 
-/** "By continuing, you agree to our Terms of Service and Privacy Policy". Not clickable yet (no URLs). */
+/**
+ * "By continuing, you agree to our Terms of Service and Privacy Policy".
+ * Spec: Noto Sans 12/18, #444444, centred; links Medium 500, underlined.
+ * Not clickable yet (link targets are not defined in the spec).
+ */
 @Composable
 private fun TermsFooter(modifier: Modifier = Modifier) {
-    val underline = SpanStyle(color = AppColors.TextPrimary, textDecoration = TextDecoration.Underline)
+    val link = SpanStyle(fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)
     Text(
         text = buildAnnotatedString {
             append("By continuing, you agree to our ")
-            withStyle(underline) { append("Terms of Service") }
+            withStyle(link) { append("Terms of Service") }
             append("\nand ")
-            withStyle(underline) { append("Privacy Policy") }
+            withStyle(link) { append("Privacy Policy") }
         },
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
-        color = AppColors.TextSecondary,
+        style = AppTextStyles.Terms,
         textAlign = TextAlign.Center,
         modifier = modifier
     )

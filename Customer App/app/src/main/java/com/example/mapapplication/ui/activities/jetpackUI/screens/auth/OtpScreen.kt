@@ -66,6 +66,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mapapplication.components.common.BrandButton
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.ui.Theme.AppTheme
 import com.example.mapapplication.utility.Constants
 import com.example.mapapplication.utility.Constants.Companion.PREF_BG_PERMISSION_REQUESTED
@@ -219,31 +220,24 @@ fun OtpScreen(
             Spacer(Modifier.height(28.dp))
             Text(
                 text = "Verify OTP",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppColors.TextPrimary
+                style = AppTextStyles.ScreenHeading
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Enter the ${otpDigits.size}-digit code sent to",
-                fontSize = 15.sp,
-                color = AppColors.TextPrimary
+                style = AppTextStyles.OtpSubtitle
             )
             if (mobileNumber.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = formatMobileNumber(mobileNumber),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = AppColors.TextPrimary
+                        style = AppTextStyles.OtpPhone
                     )
                     Spacer(Modifier.width(14.dp))
                     Text(
                         text = "Change",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = AppColors.TextPrimary,
+                        style = AppTextStyles.OtpPhone,
                         textDecoration = TextDecoration.Underline,
                         modifier = Modifier.clickable(onClick = onChangeNumber)
                     )
@@ -264,8 +258,7 @@ fun OtpScreen(
             Spacer(Modifier.height(28.dp))
             Text(
                 text = "Didn't receive the code?",
-                fontSize = 14.sp,
-                color = AppColors.TextSecondary,
+                style = AppTextStyles.ResendPrompt,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -273,9 +266,7 @@ fun OtpScreen(
             if (resendSecondsLeft > 0) {
                 Text(
                     text = "Resend OTP in %02d:%02d".format(resendSecondsLeft / 60, resendSecondsLeft % 60),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppColors.TextPrimary,
+                    style = AppTextStyles.ResendTimer,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -283,9 +274,7 @@ fun OtpScreen(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
                         text = "Resend OTP",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppColors.TextPrimary,
+                        style = AppTextStyles.ResendTimer.copy(fontWeight = FontWeight.SemiBold),
                         textDecoration = TextDecoration.Underline,
                         modifier = Modifier.clickable(enabled = !loading, onClick = onResendClick)
                     )
@@ -349,12 +338,7 @@ private fun OtpBox(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        textStyle = TextStyle(
-            color = AppColors.TextPrimary,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center
-        ),
+        textStyle = AppTextStyles.OtpDigit.copy(textAlign = TextAlign.Center),
         cursorBrush = SolidColor(AppColors.Brand),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Number,

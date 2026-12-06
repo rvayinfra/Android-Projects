@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppTextStyles
 import java.util.Locale
 
 /* Shared building blocks for the menu (HomeScreen) and cart (CartScreen) designs. */
@@ -92,15 +93,11 @@ fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = "ADD",
-            color = AppColors.OnBrand,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold
+            style = AppTextStyles.MenuAddLabel
         )
         Text(
             text = "+",
-            color = AppColors.OnBrand,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            style = AppTextStyles.MenuAddLabel.copy(fontSize = 12.sp),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(end = 6.dp)
@@ -126,9 +123,7 @@ fun QuantityStepper(
         StepperIcon(Icons.Filled.Remove, "Decrease", onDecrement)
         Text(
             text = quantity.toString(),
-            color = AppColors.OnBrand,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            style = AppTextStyles.StepperQuantity,
             modifier = Modifier.widthIn(min = 18.dp)
         )
         StepperIcon(Icons.Filled.Add, "Increase", onIncrement)
