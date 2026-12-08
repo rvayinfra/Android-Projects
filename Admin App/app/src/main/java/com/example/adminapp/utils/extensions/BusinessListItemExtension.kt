@@ -23,6 +23,9 @@ fun BusinessListItem.toRestaurant(): Restaurant? {
         rating = 4.0f,
         status = status,
         //imageUrl = this.images?.firstOrNull()?.name,
-        imageId = firstImage?.id
+        imageId = firstImage?.id,
+        temporarilyClosed = this.temporarilyClosed == true,
+        reopenAt = this.reopenAt,
+        isOpenNow = this.isOpenNow
     )
 }

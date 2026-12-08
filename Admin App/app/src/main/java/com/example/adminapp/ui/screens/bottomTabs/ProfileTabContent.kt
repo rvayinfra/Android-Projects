@@ -21,11 +21,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.adminapp.ui.theme.VeryLightGrey
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.example.adminapp.components.RestaurantAvailabilityCard
+import com.example.adminapp.viewmodel.IRestaurantTimingsViewModel
+import com.example.adminapp.viewmodel.RestaurantTimingsViewModel
 
 @Composable
 fun ProfileTabContent(
     businessId: String,
-    viewModel: IProfileViewModel = hiltViewModel()
+    viewModel: IProfileViewModel = hiltViewModel(),
+    timingsViewModel: IRestaurantTimingsViewModel = hiltViewModel<RestaurantTimingsViewModel>(),
+    onEditTimings: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -33,42 +40,66 @@ fun ProfileTabContent(
         viewModel.fetchBusinessDetails(businessId)
     }
 
-    Box(
+    // The card shows the server's closed state, not just the last action in this session.
+    LaunchedEffect(uiState.business) {
+        uiState.business?.let { timingsViewModel.syncAvailability(it.temporarilyClosed, it.reopenAt) }
+    }
+
+    // After a close/reopen succeeds, reload so the details below (status, reopen time) match.
+    val timingsState by timingsViewModel.uiState.collectAsState()
+    LaunchedEffect(timingsState.isTemporarilyClosed, timingsState.reopenAt) {
+        val business = uiState.business ?: return@LaunchedEffect
+        val changed = timingsState.isTemporarilyClosed != null &&
+            (timingsState.isTemporarilyClosed != business.temporarilyClosed ||
+                timingsState.reopenAt != business.reopenAt)
+        if (changed) viewModel.fetchBusinessDetails(businessId)
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(VeryLightGrey)
-            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        when {
-            uiState.isLoading -> {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-            }
+        // Restaurant-level controls for a created restaurant (timings, temporary close).
+        RestaurantAvailabilityCard(
+            businessId = businessId,
+            viewModel = timingsViewModel,
+            onEditTimings = onEditTimings
+        )
 
-            uiState.business != null -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            when {
+                uiState.isLoading -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(top = 32.dp)
+                    )
+                }
+
+                uiState.business != null -> {
                     uiState.business?.let { business ->
                         BusinessOverviewContent(business = business)
                     }
                 }
-            }
 
-            uiState.errorMessage != null -> {
-                Text(
-                    text = uiState.errorMessage ?: "Unknown error",
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.Red
-                )
-            }
+                uiState.errorMessage != null -> {
+                    Text(
+                        text = uiState.errorMessage ?: "Unknown error",
+                        modifier = Modifier.align(Alignment.Center),
+                        color = Color.Red
+                    )
+                }
 
-            else -> {
-                Text(
-                    text = "No business data available",
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                else -> {
+                    Text(
+                        text = "No business data available",
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
             }
         }
     }

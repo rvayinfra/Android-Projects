@@ -56,6 +56,7 @@ import com.example.adminapp.ui.screens.bottomTabs.ProfileTabContent
 import com.example.adminapp.ui.theme.VeryLightGrey
 import com.example.adminapp.ui.theme.appThemeColor
 import com.example.adminapp.utils.enums.MenuScreenMode
+import com.example.adminapp.utils.enums.TimingsScreenMode
 import com.example.adminapp.viewmodel.AdminViewModel
 import com.example.adminapp.viewmodel.IMenuHomeViewModel
 import com.example.adminapp.viewmodel.ManagerViewModel
@@ -215,7 +216,12 @@ fun MenuHomeScreen(
                     val profileViewModel: ProfileViewModel = hiltViewModel()
                     ProfileTabContent(
                         businessId = businessId,
-                        viewModel = profileViewModel
+                        viewModel = profileViewModel,
+                        onEditTimings = {
+                            navController.navigate(
+                                Screen.RestaurantTimings.createRoute(businessId, TimingsScreenMode.EDIT)
+                            )
+                        }
                     )
                 }
             }

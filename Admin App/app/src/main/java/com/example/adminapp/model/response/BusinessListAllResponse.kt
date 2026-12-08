@@ -128,7 +128,7 @@ data class BusinessListItem(
 	val ownerInfo: OwnerInfo? = null,
 
 	@field:SerializedName("updatedDate")
-	val updatedDate: Any? = null,
+	val updatedDate: String? = null,
 
 	@field:SerializedName("type")
 	val type: String? = null,
@@ -137,7 +137,7 @@ data class BusinessListItem(
 	val phoneNo: String? = null,
 
 	@field:SerializedName("secondLevelApprovalStatus")
-	val secondLevelApprovalStatus: Any? = null,
+	val secondLevelApprovalStatus: String? = null,
 
 	@field:SerializedName("createdDate")
 	val createdDate: String? = null,
@@ -158,7 +158,37 @@ data class BusinessListItem(
 	val extraDistanceToBeCovered: Int? = null,
 
 	@field:SerializedName("approvalData")
-	val approvalData: ApprovalData? = null
+	val approvalData: ApprovalData? = null,
+
+	// ---- Timings & availability ----
+
+	/** Null for restaurants created before operating hours existed. */
+	@field:SerializedName("operatingHours")
+	val operatingHours: List<OperatingHourSlot?>? = null,
+
+	@field:SerializedName("temporarilyClosed")
+	val temporarilyClosed: Boolean? = null,
+
+	/** ISO-8601 time the restaurant reopens automatically, or null. */
+	@field:SerializedName("reopenAt")
+	val reopenAt: String? = null,
+
+	@field:SerializedName("sessionTimings")
+	val sessionTimings: List<SessionTiming?>? = null,
+
+	/** Server-computed: within operating hours and not temporarily closed. */
+	@field:SerializedName("isOpenNow")
+	val isOpenNow: Boolean? = null
+)
+
+/** One operating-hours slot as returned by getBusinessList / getBusiness. */
+data class OperatingHourSlot(
+
+	@field:SerializedName("open")
+	val open: String? = null,
+
+	@field:SerializedName("close")
+	val close: String? = null
 )
 
 data class ImagesItem(

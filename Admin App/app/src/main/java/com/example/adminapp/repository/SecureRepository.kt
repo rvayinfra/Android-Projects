@@ -6,6 +6,15 @@ import com.example.adminapp.model.request.ManagersCreateRequest
 import com.example.adminapp.model.request.MenuItemAddRequest
 import com.example.adminapp.model.request.MenuItemUpdateRequest
 import com.example.adminapp.model.request.OnBoardRestaurantRequest
+import com.example.adminapp.model.request.OperatingHoursRequest
+import com.example.adminapp.model.request.OperatingHoursUpdateRequest
+import com.example.adminapp.model.request.SessionTimingSlot
+import com.example.adminapp.model.request.SessionTimingsRequest
+import com.example.adminapp.model.request.SessionTimingsUpdateRequest
+import com.example.adminapp.model.request.TemporaryCloseRequest
+import com.example.adminapp.model.request.TemporaryCloseUpdateRequest
+import com.example.adminapp.model.request.TimeSlot
+import com.example.adminapp.model.response.BusinessSettingsResponse
 import com.example.adminapp.model.response.AdminCreateResponse
 import com.example.adminapp.model.response.AdminListResponse
 import com.example.adminapp.model.response.BusinessDetailsResponse
@@ -90,6 +99,34 @@ class SecureRepository @Inject constructor(
 
     suspend fun updateMenuItem(businessId: String, request: MenuItemUpdateRequest): Response<MenuItemsUpdateResponse>{
         return api.updateMenuItem(businessId, request)
+    }
+
+    suspend fun updateOperatingHours(businessId: String, slots: List<TimeSlot>): Response<BusinessSettingsResponse> {
+        return api.updateOperatingHours(
+            businessId,
+            OperatingHoursUpdateRequest(OperatingHoursRequest(slots))
+        )
+    }
+
+    /** closed = false reopens immediately (reopenAt is ignored). */
+    suspend fun updateTemporarilyClosed(
+        businessId: String,
+        closed: Boolean,
+        reopenAt: String?
+    ): Response<BusinessSettingsResponse> {
+        return api.updateTemporarilyClosed(
+            businessId,
+            TemporaryCloseUpdateRequest(
+                TemporaryCloseRequest(closed = closed, reopenAt = reopenAt.takeIf { closed })
+            )
+        )
+    }
+
+    suspend fun updateSessionTimings(businessId: String, timings: List<SessionTimingSlot>): Response<BusinessSettingsResponse> {
+        return api.updateSessionTimings(
+            businessId,
+            SessionTimingsUpdateRequest(SessionTimingsRequest(timings))
+        )
     }
 
     suspend fun deleteMenuItem(businessId: String, menuItemId: String): Response<MenuItemsUpdateResponse> {

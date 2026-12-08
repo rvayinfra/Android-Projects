@@ -2,6 +2,7 @@ package com.example.adminapp.navigation
 
 import com.example.adminapp.utils.enums.MenuScreenMode
 import com.example.adminapp.utils.enums.OverviewSource
+import com.example.adminapp.utils.enums.TimingsScreenMode
 
 sealed class Screen(val route: String) {
     object Login : Screen("login")
@@ -17,6 +18,10 @@ sealed class Screen(val route: String) {
     }
     object FacilitiesAmenities : Screen("facilities_amenities/{businessId}") {
         fun createRoute(businessId: String) = "facilities_amenities/$businessId"
+    }
+    object RestaurantTimings : Screen("restaurant_timings/{businessId}/{mode}") {
+        fun createRoute(businessId: String, mode: TimingsScreenMode) =
+            "restaurant_timings/$businessId/${mode.name}"
     }
     object Overview : Screen("overview/{businessId}/{source}") {
         fun createRoute(businessId: String?, source: OverviewSource) =

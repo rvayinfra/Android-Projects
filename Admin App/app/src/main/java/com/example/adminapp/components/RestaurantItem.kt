@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.adminapp.model.data.Restaurant
 import com.example.adminapp.utils.enums.RestaurantStatus
+import com.example.adminapp.utils.RestaurantTimings
 
 
 @Composable
@@ -79,6 +80,7 @@ fun RestaurantItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = restaurant.name, style = MaterialTheme.typography.titleMedium, color = Color.Black)
                 Text(text = restaurant.location, style = MaterialTheme.typography.bodyMedium, color = Color.Black)
+                AvailabilityBadge(restaurant)
             }
 
             Box(
@@ -89,6 +91,32 @@ fun RestaurantItem(
                 Text("${restaurant.rating} ★", color = Color.White)
             }
         }
+    }
+}
+
+/**
+ * "Temporarily closed" (with auto-reopen time if set), otherwise "Open now" / "Closed now" for
+ * approved restaurants. Pending restaurants aren't live, so they get no badge.
+ */
+@Composable
+private fun AvailabilityBadge(restaurant: Restaurant) {
+    val (text, color) = when {
+        restaurant.temporarilyClosed -> {
+            val until = restaurant.reopenAt?.let { " · reopens ${RestaurantTimings.displayReopenAt(it)}" }.orEmpty()
+            "Temporarily closed$until" to Color(0xFFD32F2F)
+        }
+        restaurant.status == RestaurantStatus.PENDING -> return
+        restaurant.isOpenNow == true -> "Open now" to Color(0xFF2E7D32)
+        restaurant.isOpenNow == false -> "Closed now" to Color.DarkGray
+        else -> return
+    }
+    Box(
+        modifier = Modifier
+            .padding(top = 6.dp)
+            .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }
 

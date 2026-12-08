@@ -9,5 +9,9 @@ data class Restaurant(
     val rating: Float,
     val status: RestaurantStatus,
     //val imageUrl: String? = null,
-    val imageId: String? = null
+    val imageId: String? = null,
+    val temporarilyClosed: Boolean = false,
+    val reopenAt: String? = null,
+    /** Null when the server didn't say. */
+    val isOpenNow: Boolean? = null
 )

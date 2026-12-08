@@ -16,6 +16,8 @@ import com.example.adminapp.model.response.ApprovalData
 import com.example.adminapp.model.response.Business
 import com.example.adminapp.model.response.CertificatesItem
 import com.example.adminapp.model.response.OwnerInfo
+import com.example.adminapp.utils.RestaurantTimings
+import com.example.adminapp.utils.enums.MenuSession
 
 @Composable
 fun BusinessOverviewContent(business: Business, modifier: Modifier = Modifier) {
@@ -30,6 +32,31 @@ fun BusinessOverviewContent(business: Business, modifier: Modifier = Modifier) {
             InfoRow(label = "Type", value = business.type)
             InfoRow(label = "Restaurant Name", value = business.name)
             InfoRow(label = "Phone No", value = business.phoneNo)
+        }
+
+        OverviewCard(title = "Timings & Availability") {
+            InfoRow(
+                label = "Status",
+                value = when {
+                    business.temporarilyClosed == true -> "Temporarily closed"
+                    business.isOpenNow == true -> "Open now"
+                    business.isOpenNow == false -> "Closed now"
+                    else -> "-"
+                }
+            )
+            business.reopenAt?.let {
+                InfoRow(label = "Reopens at", value = RestaurantTimings.displayReopenAt(it))
+            }
+            InfoRow(
+                label = "Operating Hours",
+                value = business.operatingHours.orEmpty().filterNotNull()
+                    .joinToString(", ") { "${it.open ?: "?"}–${it.close ?: "?"}" }
+                    .ifBlank { "Not set" }
+            )
+            business.sessionTimings.orEmpty().filterNotNull().forEach { t ->
+                val label = MenuSession.entries.firstOrNull { it.name == t.session }?.label ?: t.session.orEmpty()
+                InfoRow(label = label, value = "${t.open ?: "?"}–${t.close ?: "?"}")
+            }
         }
 
         business.address?.let { address ->

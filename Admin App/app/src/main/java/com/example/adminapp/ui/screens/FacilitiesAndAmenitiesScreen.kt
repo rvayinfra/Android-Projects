@@ -29,7 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.adminapp.navigation.Screen
 import com.example.adminapp.ui.state.FacilitiesUiState
 import com.example.adminapp.ui.theme.VeryLightGrey
-import com.example.adminapp.utils.enums.OverviewSource
+import com.example.adminapp.utils.enums.TimingsScreenMode
 import com.example.adminapp.utils.extensions.toggleYesNo
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -45,9 +45,10 @@ fun FacilitiesAndAmenitiesScreen(
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
             Toast.makeText(context, "Submitted Successfully!", Toast.LENGTH_SHORT).show()
-            navController.navigate(Screen.Overview.createRoute(businessId, OverviewSource.FACILITIES_SCREEN)){
+            navController.navigate(Screen.RestaurantTimings.createRoute(businessId, TimingsScreenMode.ONBOARDING)){
                 launchSingleTop = true
             }
+            viewModel.markSuccessHandled()
         }
     }
 
@@ -169,6 +170,8 @@ class PreviewIFacilitiesViewModel : IFacilitiesViewModel{
     override fun updateFacility(update: (FacilitiesUiState) -> FacilitiesUiState) {}
 
     override fun submitFacilities(businessId: String) {}
+
+    override fun markSuccessHandled() {}
 
 }
 @Preview

@@ -18,6 +18,8 @@ import com.example.adminapp.model.request.Location
 import com.example.adminapp.model.request.OnBoardBusinessRequest
 import com.example.adminapp.model.request.OnBoardRestaurantRequest
 import com.example.adminapp.model.request.OwnerInfo
+import com.example.adminapp.model.request.TimeSlot
+import com.example.adminapp.utils.RestaurantTimings
 import com.example.adminapp.repository.SecureRepository
 import com.example.adminapp.ui.state.OnBoardingUIState
 import com.google.android.gms.maps.model.LatLng
@@ -49,6 +51,24 @@ class RestaurantDetailsViewModel @Inject constructor(
     override val ownerDetails = MutableStateFlow<OwnerDetails?>(OwnerDetails())
     override val onboardingUiState = MutableStateFlow(OnBoardingUIState())
     override val restaurantImageUri = MutableStateFlow<Uri?>(null)
+    override val operatingHours = MutableStateFlow(listOf(RestaurantTimings.DEFAULT_OPERATING_SLOT))
+
+    override fun addOperatingSlot() {
+        val start = operatingHours.value.lastOrNull()?.close ?: RestaurantTimings.DEFAULT_OPERATING_SLOT.open
+        operatingHours.value = operatingHours.value +
+            TimeSlot(start, RestaurantTimings.plusMinutes(start, 4 * 60))
+    }
+
+    override fun removeOperatingSlot(index: Int) {
+        val slots = operatingHours.value
+        if (slots.size > 1 && index in slots.indices) {
+            operatingHours.value = slots.filterIndexed { i, _ -> i != index }
+        }
+    }
+
+    override fun updateOperatingSlot(index: Int, slot: TimeSlot) {
+        operatingHours.value = operatingHours.value.mapIndexed { i, old -> if (i == index) slot else old }
+    }
 
     override fun setRestaurantImage(uri: Uri) {
         restaurantImageUri.value = uri
@@ -89,6 +109,14 @@ class RestaurantDetailsViewModel @Inject constructor(
                 onboardingUiState.value = onboardingUiState.value.copy(
                     isLoading = false,
                     errorMessage = "Missing restaurant details"
+                )
+                return@launch
+            }
+
+            RestaurantTimings.validateOperatingHours(operatingHours.value)?.let { error ->
+                onboardingUiState.value = onboardingUiState.value.copy(
+                    isLoading = false,
+                    errorMessage = "Operating hours: $error"
                 )
                 return@launch
             }
@@ -141,8 +169,23 @@ class RestaurantDetailsViewModel @Inject constructor(
 
             try {
                 val response = apiRepository.onBoardRestaurant(request)
-                val id = response.body()?.onBoardBusinessResponse?.id
-                Log.d("Response", "businessId = $id")
+                val body = response.body()?.onBoardBusinessResponse
+                val id = body?.id
+                Log.d("Response", "businessId = $id, code = ${body?.code}")
+
+                // The backend answers validation errors with a code + message and no id
+                // (e.g. code 40 "At least one operating hours slot is required").
+                if (!response.isSuccessful || id.isNullOrBlank()) {
+                    val error = body?.message
+                        ?: response.errorBody()?.string()?.takeIf { it.isNotBlank() }
+                        ?: "Failed to create restaurant"
+                    onboardingUiState.value = onboardingUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = error
+                    )
+                    return@launch
+                }
+
                 uploadRestaurantImage(businessId = id, restaurantImageUri.value)
                 onboardingUiState.value = onboardingUiState.value.copy(
                     isLoading = false,
@@ -245,6 +288,7 @@ class RestaurantDetailsViewModel @Inject constructor(
             this.address = address
             this.type = "RESTRAUNT"
             this.phoneNo = restaurant.phone
+            this.operatingHours = this@RestaurantDetailsViewModel.operatingHours.value
         }
 
         return OnBoardRestaurantRequest().apply {
@@ -280,6 +324,12 @@ interface IRestaurantDetailsViewModelInterface {
     fun updateRestaurantDetails(updated: RestaurantDetails?)
     fun setRestaurantImage(uri: Uri)
     val restaurantImageUri : MutableStateFlow<Uri?>
+
+    /** Sent with onBoardBusiness (required by the backend). */
+    val operatingHours: StateFlow<List<TimeSlot>>
+    fun addOperatingSlot()
+    fun removeOperatingSlot(index: Int)
+    fun updateOperatingSlot(index: Int, slot: TimeSlot)
 }
 
 interface IOwnerDetailsViewModelInterface {

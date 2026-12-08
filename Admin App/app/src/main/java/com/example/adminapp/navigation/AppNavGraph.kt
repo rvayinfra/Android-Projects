@@ -41,6 +41,9 @@ import com.example.adminapp.ui.screens.CreateManagerScreen
 import com.example.adminapp.viewmodel.AdminViewModel
 import com.example.adminapp.viewmodel.CreateAdminViewModel
 import com.example.adminapp.viewmodel.CreateManagerViewModel
+import com.example.adminapp.ui.screens.RestaurantTimingsScreen
+import com.example.adminapp.utils.enums.TimingsScreenMode
+import com.example.adminapp.viewmodel.RestaurantTimingsViewModel
 
 @Composable
 fun AppNavGraph(navController: NavHostController) {
@@ -154,6 +157,27 @@ fun AppNavGraph(navController: NavHostController) {
                     viewModel = viewModel,
                     businessId = businessId
                    // homeViewModel = homeViewModel // Optional if needed
+                )
+            }
+            // Opening hours + meal sessions: a create-restaurant step, and an edit screen from Profile.
+            composable(
+                route = Screen.RestaurantTimings.route,
+                arguments = listOf(
+                    navArgument("businessId") { type = NavType.StringType },
+                    navArgument("mode") { type = NavType.StringType }
+                )
+            ) { backStackEntry ->
+                val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
+                val mode = TimingsScreenMode.valueOf(
+                    backStackEntry.arguments?.getString("mode") ?: TimingsScreenMode.ONBOARDING.name
+                )
+                val viewModel: RestaurantTimingsViewModel = hiltViewModel()
+
+                RestaurantTimingsScreen(
+                    navController = navController,
+                    viewModel = viewModel,
+                    businessId = businessId,
+                    mode = mode
                 )
             }
         //}

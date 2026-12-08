@@ -15,8 +15,10 @@ class MyApplication : Application() {
         super.onCreate()
         myApplicationObject = this
 
+        // Same setup as the Customer App: Places API (New). The legacy Places API
+        // (Places.initialize) can't be used on newer Cloud projects.
         if (!Places.isInitialized()) {
-            Places.initialize(
+            Places.initializeWithNewPlacesApiEnabled(
                 applicationContext,
                 getString(R.string.maps_api_key),
                 Locale.getDefault()

@@ -78,10 +78,17 @@ class FacilitiesViewModel @Inject constructor(
             }
         }
     }
+
+    override fun markSuccessHandled() {
+        facilitiesUiState.update { it.copy(isSuccess = false) }
+    }
 }
 
 interface IFacilitiesViewModel {
     val facilitiesUiState: MutableStateFlow<FacilitiesUiState>
     fun updateFacility(update: (FacilitiesUiState) -> FacilitiesUiState)
     fun submitFacilities(businessId: String)
+
+    /** Call after navigating on success, so returning to the screen doesn't navigate again. */
+    fun markSuccessHandled()
 }

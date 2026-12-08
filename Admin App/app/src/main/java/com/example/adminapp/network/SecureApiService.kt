@@ -6,6 +6,10 @@ import com.example.adminapp.model.request.ManagersCreateRequest
 import com.example.adminapp.model.request.MenuItemAddRequest
 import com.example.adminapp.model.request.MenuItemUpdateRequest
 import com.example.adminapp.model.request.OnBoardRestaurantRequest
+import com.example.adminapp.model.request.OperatingHoursUpdateRequest
+import com.example.adminapp.model.request.SessionTimingsUpdateRequest
+import com.example.adminapp.model.request.TemporaryCloseUpdateRequest
+import com.example.adminapp.model.response.BusinessSettingsResponse
 import com.example.adminapp.model.response.AdminCreateResponse
 import com.example.adminapp.model.response.AdminListResponse
 import com.example.adminapp.model.response.BusinessDetailsResponse
@@ -32,6 +36,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -87,6 +92,26 @@ interface SecureApiService {
         @Path("businessId") businessId: String,
         @Body request: MenuItemUpdateRequest
     ): Response<MenuItemsUpdateResponse>
+
+    // ---- Restaurant timings (owner/manager of the restaurant, admin or superuser) ----
+
+    @PUT("business/operatingHours/{businessId}")
+    suspend fun updateOperatingHours(
+        @Path("businessId") businessId: String,
+        @Body request: OperatingHoursUpdateRequest
+    ): Response<BusinessSettingsResponse>
+
+    @PUT("business/temporarilyClosed/{businessId}")
+    suspend fun updateTemporarilyClosed(
+        @Path("businessId") businessId: String,
+        @Body request: TemporaryCloseUpdateRequest
+    ): Response<BusinessSettingsResponse>
+
+    @PUT("business/sessionTimings/{businessId}")
+    suspend fun updateSessionTimings(
+        @Path("businessId") businessId: String,
+        @Body request: SessionTimingsUpdateRequest
+    ): Response<BusinessSettingsResponse>
 
     /** Also deletes the item's images. Response has the same shape as update. */
     @DELETE("deleteMenuItem/{businessId}")

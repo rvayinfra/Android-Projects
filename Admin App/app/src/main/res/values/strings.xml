@@ -2,5 +2,7 @@
     <string name="app_name">AdminApp</string>
     <!--<string name="maps_api_key">AIzaSyCbPuSDnm2wOGZvu409maKNLxPO68Qd7dg</string>-->
    <!-- <string name="maps_api_key">AIzaSyA5BYIt5k15FIIQapNFf3D_ZFvIt4QqtDQ</string>-->
-    <string name="maps_api_key">AIzaSyBOQKzObFedWWYsodnbq6ZCosl10ob5Cu0</string>
+    <!-- <string name="maps_api_key">AIzaSyBOQKzObFedWWYsodnbq6ZCosl10ob5Cu0</string>--> <!-- project has no billing: Places search fails -->
+    <!-- Same key as Customer App (billing enabled, Places API (New)). -->
+    <string name="maps_api_key">AIzaSyCsjK1W91subfMhiX4yywS7jPoyrS5FRS0</string>
 </resources>

@@ -68,7 +68,7 @@ data class Business(
 	val approvalStatus: String? = null,
 
 	@field:SerializedName("images")
-	val images: Any? = null,
+	val images: List<ImagesItem?>? = null,
 
 	@field:SerializedName("address")
 	val address: Address? = null,
@@ -83,7 +83,7 @@ data class Business(
 	val ownerInfo: OwnerInfo? = null,
 
 	@field:SerializedName("updatedDate")
-	val updatedDate: Any? = null,
+	val updatedDate: String? = null,
 
 	@field:SerializedName("type")
 	val type: String? = null,
@@ -92,7 +92,7 @@ data class Business(
 	val phoneNo: String? = null,
 
 	@field:SerializedName("secondLevelApprovalStatus")
-	val secondLevelApprovalStatus: Any? = null,
+	val secondLevelApprovalStatus: String? = null,
 
 	@field:SerializedName("createdDate")
 	val createdDate: String? = null,
@@ -113,7 +113,24 @@ data class Business(
 	val extraDistanceToBeCovered: Int? = null,
 
 	@field:SerializedName("approvalData")
-	val approvalData: ApprovalData? = null
+	val approvalData: ApprovalData? = null,
+
+	// ---- Timings & availability (same fields as BusinessListItem) ----
+
+	@field:SerializedName("operatingHours")
+	val operatingHours: List<OperatingHourSlot?>? = null,
+
+	@field:SerializedName("temporarilyClosed")
+	val temporarilyClosed: Boolean? = null,
+
+	@field:SerializedName("reopenAt")
+	val reopenAt: String? = null,
+
+	@field:SerializedName("sessionTimings")
+	val sessionTimings: List<SessionTiming?>? = null,
+
+	@field:SerializedName("isOpenNow")
+	val isOpenNow: Boolean? = null
 )
 
 /*data class Address(

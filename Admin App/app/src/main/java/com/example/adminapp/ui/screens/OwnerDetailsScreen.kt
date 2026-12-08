@@ -13,6 +13,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +48,7 @@ fun OwnerDetailsScreen(
     viewModel: IOwnerDetailsViewModelInterface
 ) {
 
+    val context = LocalContext.current
     val ownerDetails by viewModel.ownerDetails.collectAsState()
     val onboardingState by  viewModel.onboardingUiState.collectAsState()
     val isOwnerDetailsFilled = ownerDetails?.name?.isNotBlank() == true &&
@@ -60,6 +64,12 @@ fun OwnerDetailsScreen(
             }
             viewModel.markOnboardingSuccessHandled()
            // navController.navigate("license_upload")
+        }
+    }
+
+    LaunchedEffect(onboardingState.errorMessage) {
+        onboardingState.errorMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -116,9 +126,14 @@ fun OwnerDetailsScreen(
                     label = "Owner Email Id",
                 )
 
+                onboardingState.errorMessage?.let {
+                    Text(text = it, color = Color.Red, style = MaterialTheme.typography.bodyMedium)
+                }
+
                 AnimatedVisibility(visible = isOwnerDetailsFilled) {
                     PrimaryButton(
                         text = "Submit",
+                        isLoading = onboardingState.isLoading,
                         onClick = {
                             viewModel.onBoardRestaurantAPI()
                         },
