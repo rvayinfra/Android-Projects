@@ -15,6 +15,7 @@ import com.example.adminapp.model.request.MenuItemRequest
 import com.example.adminapp.model.request.MenuItemUpdateRequest
 import com.example.adminapp.repository.SecureRepository
 import com.example.adminapp.ui.state.MenuDetailsUiState
+import com.example.adminapp.utils.enums.MenuSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,13 +57,27 @@ class MenuDetailsViewModel @Inject constructor(
         _uiState.update { it.copy(category = cat) }
     }
 
-    override fun updateSubCategory(subCat: String) {
-        _uiState.update { it.copy(subCategory = subCat) }
+    /**
+     * ALL_DAY is exclusive: choosing it clears the specific sessions, and choosing a
+     * specific session clears ALL_DAY. Deselecting the last one falls back to ALL_DAY.
+     */
+    override fun toggleSession(session: MenuSession) {
+        _uiState.update { state ->
+            val current = state.sessions
+            val next = when {
+                session in current -> current - session
+                session == MenuSession.ALL_DAY -> setOf(MenuSession.ALL_DAY)
+                else -> current - MenuSession.ALL_DAY + session
+            }
+            state.copy(sessions = next.ifEmpty { setOf(MenuSession.ALL_DAY) })
+        }
     }
 
-    override fun updateItemType(itemType: String) {
-        _uiState.update { it.copy(itemType = itemType) }
-    }
+    /** Null when nothing is chosen, so Gson leaves the field out of the body. */
+    private fun MenuDetailsUiState.sessionAvailabilityForApi(): List<String>? =
+        sessions.takeIf { it.isNotEmpty() }
+            ?.sortedBy { it.ordinal }
+            ?.map { it.name }
 
     override fun updateQuantity(quantity: Int) {
         _uiState.update { it.copy(quantity = quantity) }
@@ -107,8 +122,9 @@ class MenuDetailsViewModel @Inject constructor(
                 description = item.description.orEmpty(),
                 ingredients = item.ingredients.orEmpty(),
                 category = item.category.orEmpty(),
-                subCategory = item.subcategory.orEmpty(),
-                itemType = item.itemType.orEmpty(),
+                // Unknown (not returned by the list API) stays empty, so an update
+                // omits the field and the server keeps the current value.
+                sessions = MenuSession.fromApi(item.sessionAvailability),
                 quantity = item.quantity?.toIntOrNull() ?: 0,
                 price = item.price?.toDoubleOrNull() ?: 0.0,
                 isItemAvailable = item.isAvailable ?: true,
@@ -190,7 +206,6 @@ class MenuDetailsViewModel @Inject constructor(
         val request = MenuItemAddRequest(
             menuItemRequest = MenuItemRequest(
                 isAvailable = ui.isItemAvailable,
-                itemType = ui.itemType,
                 quantity = ui.quantity.toString(),
                 price = ui.price,
                 name = ui.name,
@@ -198,7 +213,7 @@ class MenuDetailsViewModel @Inject constructor(
                 description = ui.description,
                 ingredients = ui.ingredients,
                 category = ui.category,
-                subcategory = ui.subCategory,
+                sessionAvailability = ui.sessionAvailabilityForApi(),
                 isHalfPlateEnabled = ui.isHalfPlateEnabled,
                 halfPlateQuantity = if (ui.isHalfPlateEnabled)
                     ui.halfPlateQuantity.toString() else "",
@@ -431,12 +446,11 @@ class MenuDetailsViewModel @Inject constructor(
                 description = ui.description,
                 ingredients = ui.ingredients,
                 category = ui.category,
-                subcategory = ui.subCategory,
-                itemType = ui.itemType,
                 quantity = ui.quantity.toString(),
                 price = ui.price,
                 menutype = if (ui.isVeg) "VEG" else "NON_VEG",
                 isAvailable = ui.isItemAvailable,
+                sessionAvailability = ui.sessionAvailabilityForApi(),
                 isHalfPlateEnabled = ui.isHalfPlateEnabled,
                 halfPlateDescription = if (ui.isHalfPlateEnabled)
                     ui.halfPlateDescription else "",
@@ -495,6 +509,39 @@ class MenuDetailsViewModel @Inject constructor(
         }
     }
 
+    override fun deleteMenuItem(
+        businessId: String,
+        menuItemId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (_uiState.value.isLoading) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, isDeleting = true, error = null) }
+
+            try {
+                val response = repository.deleteMenuItem(businessId, menuItemId)
+
+                if (!response.isSuccessful) {
+                    throw Exception(
+                        response.errorBody()?.string() ?: "Failed to delete menu item"
+                    )
+                }
+
+                _uiState.update { it.copy(isLoading = false, isDeleting = false) }
+                onSuccess()
+
+            } catch (e: Exception) {
+                val message = e.message ?: "Failed to delete menu item"
+                _uiState.update {
+                    it.copy(isLoading = false, isDeleting = false, error = message)
+                }
+                onError(message)
+            }
+        }
+    }
+
     fun getRealPathFromUri(context: Context, uri: Uri): String {
         var path = ""
         val projection = arrayOf(MediaStore.Images.Media.DATA)
@@ -515,8 +562,7 @@ interface IMenuDetailsViewModel{
     fun updateDescription(desc: String)
     fun updateIngredients(ing: String)
     fun updateCategory(cat: String)
-    fun updateSubCategory(subCat: String)
-    fun updateItemType(itemType: String)
+    fun toggleSession(session: MenuSession)
     fun updateQuantity(quantity: Int)
     fun updatePrice(price: Double)
     fun toggleVeg()
@@ -537,6 +583,12 @@ interface IMenuDetailsViewModel{
         businessId: String,
         menuItemId: String,
         context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun deleteMenuItem(
+        businessId: String,
+        menuItemId: String,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     )

@@ -92,6 +92,10 @@ class SecureRepository @Inject constructor(
         return api.updateMenuItem(businessId, request)
     }
 
+    suspend fun deleteMenuItem(businessId: String, menuItemId: String): Response<MenuItemsUpdateResponse> {
+        return api.deleteMenuItem(businessId, menuItemId)
+    }
+
     suspend fun uploadMenuImage(menuItemId: String, businessId: String, image: MultipartBody.Part): Response<List<ImageUploadResponse>>{
         return api.uploadMenuImage(menuItemId, businessId, image)
     }

@@ -27,6 +27,7 @@ import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
@@ -85,6 +86,13 @@ interface SecureApiService {
     suspend fun updateMenuItem(
         @Path("businessId") businessId: String,
         @Body request: MenuItemUpdateRequest
+    ): Response<MenuItemsUpdateResponse>
+
+    /** Also deletes the item's images. Response has the same shape as update. */
+    @DELETE("deleteMenuItem/{businessId}")
+    suspend fun deleteMenuItem(
+        @Path("businessId") businessId: String,
+        @Query("menuId") menuId: String
     ): Response<MenuItemsUpdateResponse>
 
     @Multipart

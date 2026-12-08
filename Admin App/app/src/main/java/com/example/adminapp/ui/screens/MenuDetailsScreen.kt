@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,10 +30,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +45,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -69,12 +76,13 @@ import com.example.adminapp.ui.state.MenuDetailsUiState
 import com.example.adminapp.ui.theme.VeryLightGrey
 import com.example.adminapp.ui.theme.appThemeColor
 import com.example.adminapp.utils.enums.MenuScreenMode
+import com.example.adminapp.utils.enums.MenuSession
 import com.example.adminapp.viewmodel.IMenuDetailsViewModel
 import com.example.adminapp.viewmodel.MenuHomeViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MenuDetailsScreen(
     navController: NavController,
@@ -87,6 +95,7 @@ fun MenuDetailsScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     var isEditable by remember { mutableStateOf(mode == MenuScreenMode.ADD) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     val sharedViewModel: MenuHomeViewModel = hiltViewModel(navController.previousBackStackEntry!!)
     val imageMap = sharedViewModel.uiState.collectAsState().value.imageMap
@@ -114,6 +123,54 @@ fun MenuDetailsScreen(
             val cachedBitmap = imageMap[menuItemId]
             selectedItem?.let { viewModel.setExistingMenuItem(it, cachedBitmap) }
         }
+    }
+
+    if (showDeleteDialog && menuItemId != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete menu item?") },
+            text = {
+                Text(
+                    "\"${uiState.name}\" and its images will be permanently deleted. " +
+                        "This can't be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        viewModel.deleteMenuItem(
+                            businessId = businessId,
+                            menuItemId = menuItemId,
+                            onSuccess = {
+                                sharedViewModel.clearImageForItem(menuItemId)
+                                navController.previousBackStackEntry
+                                    ?.savedStateHandle
+                                    ?.set("shouldRefresh", true)
+
+                                Toast.makeText(
+                                    context,
+                                    "Menu item deleted",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+
+                                navController.popBackStack()
+                            },
+                            onError = {
+                                Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    }
+                ) {
+                    Text("Delete", color = Color.Red)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
     Scaffold(
         topBar = {
@@ -152,7 +209,8 @@ fun MenuDetailsScreen(
                             Spacer(modifier = Modifier.width(10.dp))
 
                             Text(
-                                text = "Saving menu item and uploading image...",
+                                text = if (uiState.isDeleting) "Deleting menu item..."
+                                else "Saving menu item and uploading image...",
                                 color = Color.DarkGray,
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -263,15 +321,29 @@ fun MenuDetailsScreen(
                     )
 
                     if (mode == MenuScreenMode.VIEW_EDIT) {
-                        IconButton(
-                            onClick = { isEditable = true },
-                            enabled = !isEditable // Disable after clicked
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit",
-                                tint = if (isEditable) Color.Gray else Color.Black // Grey when editing
-                            )
+                        Row {
+                            IconButton(
+                                onClick = { isEditable = true },
+                                enabled = !isEditable // Disable after clicked
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit",
+                                    tint = if (isEditable) Color.Gray else Color.Black // Grey when editing
+                                )
+                            }
+                            if (menuItemId != null) {
+                                IconButton(
+                                    onClick = { showDeleteDialog = true },
+                                    enabled = !uiState.isLoading
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Delete",
+                                        tint = if (uiState.isLoading) Color.Gray else Color.Red
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -426,18 +498,29 @@ fun MenuDetailsScreen(
                     label = "Category",
                     enabled = isEditable
                 )
-                LabeledEditTextField(
-                    value = uiState.subCategory,
-                    onValueChange = viewModel::updateSubCategory,
-                    label = "Sub Category",
-                    enabled = isEditable
-                )
-                LabeledEditTextField(
-                    value = uiState.itemType,
-                    onValueChange = viewModel::updateItemType,
-                    label = "Item Type",
-                    enabled = isEditable
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LabeledText(
+                        text = "Available During:",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MenuSession.entries.forEach { session ->
+                            FilterChip(
+                                selected = session in uiState.sessions,
+                                onClick = { viewModel.toggleSession(session) },
+                                label = { Text(session.label) },
+                                enabled = isEditable,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = appThemeColor,
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
                 LabeledEditTextField(
                     value = if (uiState.quantity == 0) "" else uiState.quantity.toString(),
                     onValueChange = {
@@ -576,9 +659,7 @@ class PreviewIMenuDetailsViewModel() : IMenuDetailsViewModel{
 
     override fun updateCategory(cat: String) {}
 
-    override fun updateSubCategory(subCat: String) {}
-
-    override fun updateItemType(itemType: String) {}
+    override fun toggleSession(session: MenuSession) {}
 
     override fun updateQuantity(quantity: Int) {}
 
@@ -613,6 +694,13 @@ class PreviewIMenuDetailsViewModel() : IMenuDetailsViewModel{
         businessId: String,
         menuItemId: String,
         context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {}
+
+    override fun deleteMenuItem(
+        businessId: String,
+        menuItemId: String,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {}
