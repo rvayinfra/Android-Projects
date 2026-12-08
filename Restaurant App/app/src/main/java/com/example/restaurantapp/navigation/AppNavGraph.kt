@@ -18,6 +18,8 @@ import com.example.restaurantapp.ui.screens.MenuDetailsScreen
 import com.example.restaurantapp.ui.screens.MenuHomeScreen
 import com.example.restaurantapp.ui.screens.BillingScreen
 import com.example.restaurantapp.ui.screens.ProfileScreen
+import com.example.restaurantapp.ui.screens.RestaurantTimingsScreen
+import com.example.restaurantapp.viewmodel.RestaurantTimingsViewModel
 import com.example.restaurantapp.utils.enums.MenuScreenMode
 import com.example.restaurantapp.viewmodel.HomeViewModel
 import com.example.restaurantapp.viewmodel.LoginViewModel
@@ -101,6 +103,35 @@ fun AppNavGraph(navController: NavHostController) {
                 MainScaffold(navController) {
                     BillingScreen(navController)
                 }
+            }
+
+            // Profile: timings & availability + business details.
+            composable(
+                route = Screen.Profile.route,
+                arguments = listOf(navArgument("businessId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
+                val profileViewModel: ProfileViewModel = hiltViewModel()
+                val timingsViewModel: RestaurantTimingsViewModel = hiltViewModel()
+
+                MainScaffold(navController) {
+                    ProfileScreen(navController, businessId, profileViewModel, timingsViewModel)
+                }
+            }
+
+            // Edit operating hours + meal session timings (opened from Profile).
+            composable(
+                route = Screen.RestaurantTimings.route,
+                arguments = listOf(navArgument("businessId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
+                val viewModel: RestaurantTimingsViewModel = hiltViewModel()
+
+                RestaurantTimingsScreen(
+                    navController = navController,
+                    viewModel = viewModel,
+                    businessId = businessId
+                )
             }
         }
     }

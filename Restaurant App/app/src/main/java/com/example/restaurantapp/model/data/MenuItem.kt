@@ -8,9 +8,8 @@ data class MenuItem(
     val quantity: String?,
     val ingredients: String?,
     val category: String?,
-    val subcategory: String?,
-    val itemType: String?,
-    val menutype: String?,
+    val menutype: String?, // VEG/NON_VEG
+    val sessionAvailability: List<String>? = null, // BREAKFAST/LUNCH/DINNER/ALL_DAY
     val isAvailable: Boolean?,
     val isHalfPlateEnabled: Boolean?,
     val halfPlateQuantity: String?,

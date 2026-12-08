@@ -2,14 +2,16 @@ package com.example.restaurantapp.ui.state
 
 import android.graphics.Bitmap
 import android.net.Uri
+import com.example.restaurantapp.utils.enums.MenuSession
 
 data class MenuDetailsUiState(
     val name: String = "",
     val description: String = "",
     val ingredients: String = "",
     val category: String = "",
-    val subCategory: String = "",
-    val itemType: String = "",
+    // Empty = not specified: the field is left out of the request
+    // (server uses ALL_DAY on add, keeps the current value on update).
+    val sessions: Set<MenuSession> = setOf(MenuSession.ALL_DAY),
     val quantity: Int = 0,
     val price: Double = 0.0,
     val isItemAvailable: Boolean = true,
@@ -22,5 +24,6 @@ data class MenuDetailsUiState(
     val imageUri: Uri? = null,
     val imageBitmap: Bitmap? = null,
     val isLoading: Boolean = false,
+    val isDeleting: Boolean = false,
     val error: String? = null
 )

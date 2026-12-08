@@ -28,9 +28,6 @@ data class ItemListItem(
     @field:SerializedName("isAvailable")
     val isAvailable: Boolean? = null,
 
-    @field:SerializedName("itemType")
-    val itemType: String? = null,
-
     @field:SerializedName("images")
     val images: List<ImagesItem?>? = null,
 
@@ -70,11 +67,11 @@ data class ItemListItem(
     @field:SerializedName("category")
     val category: String? = null,
 
-    @field:SerializedName("subcategory")
-    val subcategory: String? = null
+    @field:SerializedName("sessionAvailability")
+    val sessionAvailability: List<String?>? = null
 )
 
-data class SubcategoriesItem(
+data class CategoriesItem(
 
     @field:SerializedName("name")
     val name: String? = null,
@@ -83,19 +80,36 @@ data class SubcategoriesItem(
     val itemList: List<ItemListItem?>? = null
 )
 
-data class CategoriesItem(
+data class SessionTiming(
 
-    @field:SerializedName("name")
-    val name: String? = null,
+    /** BREAKFAST, LUNCH, DINNER or ALL_DAY. */
+    @field:SerializedName("session")
+    val session: String? = null,
 
-    @field:SerializedName("subcategories")
-    val subcategories: List<SubcategoriesItem?>? = null
+    /** "HH:mm" */
+    @field:SerializedName("open")
+    val open: String? = null,
+
+    /** "HH:mm" */
+    @field:SerializedName("close")
+    val close: String? = null
 )
 
 data class MenuItemList(
 
     @field:SerializedName("categories")
-    val categories: List<CategoriesItem?>? = null
+    val categories: List<CategoriesItem?>? = null,
+
+    /** Sessions open right now, e.g. ["BREAKFAST"]. */
+    @field:SerializedName("activeSessions")
+    val activeSessions: List<String?>? = null,
+
+    /** Only seen as null so far; Any? so an unexpected shape can't break parsing. */
+    @field:SerializedName("nextSession")
+    val nextSession: Any? = null,
+
+    @field:SerializedName("sessionTimings")
+    val sessionTimings: List<SessionTiming?>? = null
 )
 
 data class ImagesItem(

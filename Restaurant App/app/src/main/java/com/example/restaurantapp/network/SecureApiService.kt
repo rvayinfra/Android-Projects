@@ -5,6 +5,10 @@ import com.example.adminapp.model.response.MenuItemsUpdateResponse
 import com.example.restaurantapp.model.request.BillingOrderSummaryRequest
 import com.example.restaurantapp.model.request.MenuItemAddRequest
 import com.example.restaurantapp.model.request.MenuItemUpdateRequest
+import com.example.restaurantapp.model.request.OperatingHoursUpdateRequest
+import com.example.restaurantapp.model.request.SessionTimingsUpdateRequest
+import com.example.restaurantapp.model.request.TemporaryCloseUpdateRequest
+import com.example.restaurantapp.model.response.BusinessSettingsResponse
 import com.example.restaurantapp.model.response.BillingOrderSummaryReportResponse
 import com.example.restaurantapp.model.response.BillingOrderSummaryResponse
 import com.example.restaurantapp.model.response.BusinessDetailsResponse
@@ -18,9 +22,11 @@ import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -87,6 +93,33 @@ interface SecureApiService {
     suspend fun updateMenuItem(
         @Path("businessId") businessId: String,
         @Body request: MenuItemUpdateRequest
+    ): Response<MenuItemsUpdateResponse>
+
+    // ---- Restaurant timings ----
+
+    @PUT("business/operatingHours/{businessId}")
+    suspend fun updateOperatingHours(
+        @Path("businessId") businessId: String,
+        @Body request: OperatingHoursUpdateRequest
+    ): Response<BusinessSettingsResponse>
+
+    @PUT("business/temporarilyClosed/{businessId}")
+    suspend fun updateTemporarilyClosed(
+        @Path("businessId") businessId: String,
+        @Body request: TemporaryCloseUpdateRequest
+    ): Response<BusinessSettingsResponse>
+
+    @PUT("business/sessionTimings/{businessId}")
+    suspend fun updateSessionTimings(
+        @Path("businessId") businessId: String,
+        @Body request: SessionTimingsUpdateRequest
+    ): Response<BusinessSettingsResponse>
+
+    /** Also deletes the item's images. Response has the same shape as update. */
+    @DELETE("deleteMenuItem/{businessId}")
+    suspend fun deleteMenuItem(
+        @Path("businessId") businessId: String,
+        @Query("menuId") menuId: String
     ): Response<MenuItemsUpdateResponse>
 
     @GET("orders/fetchETA/{orderId}")

@@ -8,13 +8,15 @@ data class MenuItemUpdateRequest(
 	val menuItemRequest: MenuItemRequest? = null
 )
 
+/**
+ * Body for both addMenuItem and updateMenuItem (add omits [id]).
+ * Null fields are not serialized: leaving [sessionAvailability] out means
+ * ALL_DAY on add and "keep current value" on update.
+ */
 data class MenuItemRequest(
 
 	@field:SerializedName("isAvailable")
 	val isAvailable: Boolean? = null,
-
-	@field:SerializedName("itemType")
-	val itemType: String? = null,
 
 	@field:SerializedName("quantity")
 	val quantity: String? = null,
@@ -52,6 +54,7 @@ data class MenuItemRequest(
 	@field:SerializedName("category")
 	val category: String? = null,
 
-	@field:SerializedName("subcategory")
-	val subcategory: String? = null
+	/** Any of BREAKFAST, LUNCH, DINNER, ALL_DAY. */
+	@field:SerializedName("sessionAvailability")
+	val sessionAvailability: List<String>? = null
 )

@@ -61,6 +61,11 @@ fun MainScaffold(
                     navController.navigate(Screen.Billing.route)
                 }
 
+                DrawerItem("Profile") {
+                    scope.launch { drawerState.close() }
+                    navController.navigate(Screen.Profile.createRoute(businessId ?: ""))
+                }
+
                 DrawerItem("Logout") {
                     scope.launch { drawerState.close() }
                     navController.navigate(Screen.Login.route) {

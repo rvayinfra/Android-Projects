@@ -38,7 +38,6 @@ class MenuHomeViewModel @Inject constructor(
                     val menuListResponse = response.body()
 
                     val menuItems: List<MenuItem> = menuListResponse?.menuListResonse?.menuItemList?.categories
-                        ?.flatMap { it?.subcategories ?: emptyList() }
                         ?.flatMap { it?.itemList ?: emptyList() }
                         ?.mapNotNull { item ->
                             item?.let {
@@ -50,9 +49,8 @@ class MenuHomeViewModel @Inject constructor(
                                     quantity = it.quantity?.toString(),
                                     ingredients = it.ingredients,
                                     category = it.category,
-                                    subcategory = it.subcategory,
-                                    itemType = it.itemType,
                                     menutype = it.menutype ?: "VEG",
+                                    sessionAvailability = it.sessionAvailability?.filterNotNull(),
                                     isAvailable = it.isAvailable,
                                     isHalfPlateEnabled = it.isHalfPlateEnabled,
                                     halfPlateQuantity = it.halfPlateQuantity?.toString(),

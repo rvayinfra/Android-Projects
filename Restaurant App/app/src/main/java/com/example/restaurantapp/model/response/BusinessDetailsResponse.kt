@@ -59,7 +59,38 @@ data class Business(
 	val extraDistanceToBeCovered: Int? = null,
 
 	@field:SerializedName("approvalData")
-	val approvalData: ApprovalData? = null
+	val approvalData: ApprovalData? = null,
+
+	// ---- Timings & availability ----
+
+	/** Null for restaurants created before operating hours existed. */
+	@field:SerializedName("operatingHours")
+	val operatingHours: List<OperatingHourSlot?>? = null,
+
+	@field:SerializedName("temporarilyClosed")
+	val temporarilyClosed: Boolean? = null,
+
+	/** ISO-8601 time the restaurant reopens automatically, or null. */
+	@field:SerializedName("reopenAt")
+	val reopenAt: String? = null,
+
+	/** Same shape as in getMenuList (see MenuListResponse.kt). */
+	@field:SerializedName("sessionTimings")
+	val sessionTimings: List<SessionTiming?>? = null,
+
+	/** Server-computed: within operating hours and not temporarily closed. */
+	@field:SerializedName("isOpenNow")
+	val isOpenNow: Boolean? = null
+)
+
+/** One operating-hours slot as returned by getBusiness. */
+data class OperatingHourSlot(
+
+	@field:SerializedName("open")
+	val open: String? = null,
+
+	@field:SerializedName("close")
+	val close: String? = null
 )
 
 data class BusinessResponse(

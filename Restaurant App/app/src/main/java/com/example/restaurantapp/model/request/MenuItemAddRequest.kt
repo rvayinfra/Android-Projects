@@ -2,53 +2,9 @@ package com.example.restaurantapp.model.request
 
 import com.google.gson.annotations.SerializedName
 
+/** Uses the shared [MenuItemRequest] body (declared in MenuItemUpdateRequest.kt), without `id`. */
 data class MenuItemAddRequest(
 
 	@field:SerializedName("MenuItemRequest")
 	val menuItemRequest: MenuItemRequest? = null
 )
-
-/*data class MenuItemRequest(
-
-	@field:SerializedName("isAvailable")
-	val isAvailable: Boolean? = null,
-
-	@field:SerializedName("isHalfPlateEnabled")
-	val isHalfPlateEnabled: Boolean? = null,
-
-	@field:SerializedName("itemType")
-	val itemType: String? = null,
-
-	@field:SerializedName("quantity")
-	val quantity: String? = null,
-
-	@field:SerializedName("halfPlateQuantity")
-	val halfPlateQuantity: String? = null,
-
-	@field:SerializedName("price")
-	val price: Any? = null,
-
-	@field:SerializedName("halfPlatePrice")
-	val halfPlatePrice: Any? = null,
-
-	@field:SerializedName("name")
-	val name: String? = null,
-
-	@field:SerializedName("menutype")
-	val menutype: String? = null,
-
-	@field:SerializedName("description")
-	val description: String? = null,
-
-	@field:SerializedName("halfPlateDescription")
-	val halfPlateDescription: String? = null,
-
-	@field:SerializedName("ingredients")
-	val ingredients: String? = null,
-
-	@field:SerializedName("category")
-	val category: String? = null,
-
-	@field:SerializedName("subcategory")
-	val subcategory: String? = null
-)*/
