@@ -6,6 +6,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -21,6 +22,8 @@ import com.example.mapapplication.ui.activities.jetpackUI.screens.auth.SplashRou
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.HomeRoute
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.MapSessionEffect
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.OrdersRoute
+import com.example.mapapplication.ui.activities.jetpackUI.screens.payment.PaymentConfirmation
+import com.example.mapapplication.ui.activities.jetpackUI.screens.payment.PaymentConfirmationScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.RestaurantPaymentEffect
 import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.isRestaurantScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.openRestaurant
@@ -40,6 +43,10 @@ object AppRoutes {
     // Former MapActivity. Names kept: HomeWithDrawer navigates to "orders".
     const val HOME = "home_root"
     const val ORDERS = "orders"
+
+    /** Shown over Home after a successful payment; its data is handed over under [ARG_PAYMENT]. */
+    const val PAYMENT_CONFIRMED = "payment_confirmed"
+    const val ARG_PAYMENT = "PAYMENT_CONFIRMATION"
 
     /** Screens of the former MapActivity; while one is shown, Home is in the back stack. */
     val mapScreens = setOf(HOME, ORDERS)
@@ -65,7 +72,16 @@ fun AppNavGraph(
     if (onMapScreens) MapSessionEffect()
 
     // The old RestaurantActivity payment work (Razorpay checkout and result) while a restaurant screen is shown.
-    if (onRestaurantScreens) RestaurantPaymentEffect(navController, openerRoute = AppRoutes.HOME)
+    // After a successful payment the flow is closed (Home is current again) and the
+    // confirmation opens over Home, so Back to Home and system Back both return to the map.
+    if (onRestaurantScreens) RestaurantPaymentEffect(
+        navController,
+        openerRoute = AppRoutes.HOME,
+        onPaymentConfirmed = { confirmation ->
+            navController.currentBackStackEntry?.savedStateHandle?.set(AppRoutes.ARG_PAYMENT, confirmation)
+            navController.navigate(AppRoutes.PAYMENT_CONFIRMED) { launchSingleTop = true }
+        }
+    )
 
     NavHost(navController = navController, startDestination = AppRoutes.SPLASH) {
 
@@ -116,6 +132,21 @@ fun AppNavGraph(
 
         composable(AppRoutes.ORDERS) {
             OrdersRoute(onBack = { navController.popBackStack() })
+        }
+
+        composable(AppRoutes.PAYMENT_CONFIRMED) {
+            val confirmation = remember {
+                navController.previousBackStackEntry?.savedStateHandle
+                    ?.get<PaymentConfirmation>(AppRoutes.ARG_PAYMENT)
+            }
+            if (confirmation == null) {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            } else {
+                PaymentConfirmationScreen(
+                    confirmation = confirmation,
+                    onBackToHome = { navController.popBackStack(AppRoutes.HOME, inclusive = false) }
+                )
+            }
         }
 
         // Restaurant home, search, cart, coupon (former RestaurantActivity). Back from its

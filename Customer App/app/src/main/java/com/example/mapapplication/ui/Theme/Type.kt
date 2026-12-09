@@ -455,6 +455,70 @@ object AppTextStyles {
         color = AppColors.Black,
     )
 
+    // ---- Payment Confirmation screen (Payment Confirmation guidelines v1.0, section 5) ----
+    /** "Payment Confirmed". */
+    val PaymentTitle = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 46.sp,
+        color = AppColors.Black,
+    )
+    /** "#RV20481" in the white pill. */
+    val PaymentOrderPill = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        color = AppColors.Black,
+    )
+    /** "Amount Paid". */
+    val PaymentAmountLabel = TextStyle(
+        fontFamily = AppFonts.NotoSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.5.sp,
+        lineHeight = 16.sp,
+        color = AppColors.PlaceholderGrey,
+    )
+    /** "₹487.00". */
+    val PaymentAmount = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.Bold,
+        fontSize = 34.sp,
+        lineHeight = 46.sp,
+        color = AppColors.Black,
+    )
+    /** Payment Method, Transaction ID, Date & Time. */
+    val PaymentRowLabel = TextStyle(
+        fontFamily = AppFonts.NotoSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.5.sp,
+        lineHeight = 15.sp,
+        color = AppColors.PlaceholderGrey,
+    )
+    /** Value under each row label. */
+    val PaymentRowValue = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.5.sp,
+        lineHeight = 21.sp,
+        color = AppColors.Black,
+    )
+    /** "Thank You for Your Payment!" */
+    val PaymentThankYou = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 30.sp,
+        color = AppColors.Black,
+    )
+    /** "Back to Home". */
+    val PaymentButtonLabel = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        color = AppColors.Black,
+    )
+
     /** Legal footer; links use Medium + underline on top of this. */
     val Terms = TextStyle(
         fontFamily = AppFonts.NotoSans,

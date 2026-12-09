@@ -6,8 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -25,6 +29,7 @@ import com.example.mapapplication.ui.activities.jetpackUI.screens.CartScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.CouponScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.HomeScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.SearchScreen
+import com.example.mapapplication.ui.activities.jetpackUI.screens.payment.PaymentConfirmation
 import com.example.mapapplication.utility.Constants
 import com.example.mapapplication.utility.ObserveLiveData
 import com.example.mapapplication.utility.SharedPrefManager
@@ -128,11 +133,16 @@ private fun restaurantViewModel(graphEntry: NavBackStackEntry): RestaurantViewMo
  * (it stays active while Razorpay's checkout is open on top):
  *  - startPaymentEvent opens Razorpay checkout with the final total incl. GST
  *  - Razorpay's success/error results arrive in MainActivity and are handled here
- *  - paymentStatusUpdated: true saves the order and closes the restaurant flow
- *    (the old finish()), false shows "Failed to update payment status"
+ *  - paymentStatusUpdated: true saves the order, closes the restaurant flow (the old
+ *    finish()) and hands the payment to [onPaymentConfirmed] for the confirmation
+ *    screen; false shows "Failed to update payment status"
  */
 @Composable
-fun RestaurantPaymentEffect(navController: NavController, openerRoute: String) {
+fun RestaurantPaymentEffect(
+    navController: NavController,
+    openerRoute: String,
+    onPaymentConfirmed: (PaymentConfirmation) -> Unit,
+) {
     val graphEntry = remember(navController.currentBackStackEntry) {
         runCatching { navController.getBackStackEntry(RestaurantRoutes.GRAPH) }.getOrNull()
     } ?: return
@@ -142,6 +152,11 @@ fun RestaurantPaymentEffect(navController: NavController, openerRoute: String) {
     val restaurantName = restaurant?.name.toString()
     val businessId = restaurant?.id.toString()
     val currentRestaurant by rememberUpdatedState(restaurant)
+    val currentOnPaymentConfirmed by rememberUpdatedState(onPaymentConfirmed)
+
+    // Razorpay's payment id (shown as the Transaction ID) and when the payment succeeded.
+    var razorpayPaymentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var paidAtMillis by rememberSaveable { mutableLongStateOf(0L) }
 
     // Old: lifecycleScope.launchWhenStarted { startPaymentEvent.collect { ... } }
     LaunchedEffect(viewModel) {
@@ -156,6 +171,8 @@ fun RestaurantPaymentEffect(navController: NavController, openerRoute: String) {
     DisposableEffect(activity, viewModel) {
         activity.paymentResultListener = object : PaymentResultListener {
             override fun onPaymentSuccess(p0: String?) {
+                razorpayPaymentId = p0
+                paidAtMillis = System.currentTimeMillis()
                 viewModel.updatePaymentStatusAPI(SharedPrefManager.getStringPreference(Constants.PAYMENT_ID))
             }
 
@@ -176,8 +193,17 @@ fun RestaurantPaymentEffect(navController: NavController, openerRoute: String) {
             )
             SharedPrefManager.setBooleanPreference(Constants.IS_ORDER_PLACED, true)
             SharedPrefManager.setObjectPreference(Constants.SELECTED_RESTAURANT_ORDER_DETAILS, orderDetails)
-            // Old finish(): back to the map, which resumes and restores the active order.
+            val confirmation = PaymentConfirmation(
+                orderNumber = orderDetails.orderId,
+                amount = orderDetails.totalAmount,
+                paymentMethod = null, // TODO: not sent by the backend yet
+                transactionId = razorpayPaymentId,
+                paidAtMillis = paidAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+            )
+            // Old finish(): close the flow (clears cart and checkout), then show the confirmation.
+            // Back to Home from there returns to the map, which restores the active order.
             navController.popBackStack(RestaurantRoutes.GRAPH, inclusive = true)
+            currentOnPaymentConfirmed(confirmation)
         } else {
             Toast.makeText(activity, "Failed to update payment status", Toast.LENGTH_SHORT).show()
         }
