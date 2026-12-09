@@ -709,8 +709,9 @@ private fun MenuJumpButton(categories: List<CategoriesItem>, onCategorySelected:
     }
 }
 
+/** Black cart bar: "2 items · ₹658", "From <restaurant>", View Cart. Shared with SearchScreen. */
 @Composable
-private fun CartBar(itemCount: Int, itemTotal: Double, onClick: () -> Unit) {
+internal fun CartBar(itemCount: Int, itemTotal: Double, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),

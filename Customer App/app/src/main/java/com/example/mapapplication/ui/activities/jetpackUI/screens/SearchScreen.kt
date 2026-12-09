@@ -597,7 +597,11 @@ fun SearchScreen(viewModel: RestaurantViewModel, navController: NavController) {
             Log.d("Total Items, ","total iitemssss "+viewModel.cartItems.values.sumOf { it.quantity })
             Log.d("Total Items2, ","total iitemssss2 "+viewModel.cartItems.size)
             //val totalItemCount = viewModel.cartItems.values.sumOf { it.quantity }
-            BottomCartBar(itemCount = totalCount, navController = navController)
+            BottomCartBar(
+                itemCount = totalCount,
+                itemTotal = viewModel.getSubtotal(),
+                navController = navController
+            )
         }
         LaunchedEffect(isBottomCartVisible) {
             if (isBottomCartVisible) {
@@ -1085,8 +1089,9 @@ fun CustomizationDialog(
     )
 }
 
+/** Same black cart bar as the menu (HomeScreen's [CartBar]), pinned above the navigation bar. */
 @Composable
-fun BottomCartBar(itemCount: Int, navController: NavController) {
+fun BottomCartBar(itemCount: Int, itemTotal: Double, navController: NavController) {
     if (itemCount > 0) {
         Box(
             modifier = Modifier
@@ -1100,32 +1105,12 @@ fun BottomCartBar(itemCount: Int, navController: NavController) {
                         .calculateBottomPadding() + 16.dp
                 )
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .clickable {
-                        navController.navigate("cart")
-                    },
-                color = BottleGreen,
-                tonalElevation = 8.dp,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "$itemCount item${if (itemCount > 1) "s" else ""} in cart",
-                        color = Color.White
-                    )
-                    Text(
-                        text = "View Cart",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+            Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                CartBar(
+                    itemCount = itemCount,
+                    itemTotal = itemTotal,
+                    onClick = { navController.navigate("cart") }
+                )
             }
         }
     }
