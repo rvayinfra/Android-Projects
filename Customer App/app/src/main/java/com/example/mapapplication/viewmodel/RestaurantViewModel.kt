@@ -140,7 +140,7 @@ class RestaurantViewModel(
                                     name = item.name,
                                     menuId = item.id,
                                     isAvailable = item.isAvailable == true,
-                                    quantity = item.quantity.toString(),
+                                    quantity = item.quantity.orEmpty(),
                                     halfPlateQuantity = item.halfPlateQuantity,
                                     menuType = item.menutype,
                                     description = item.description,
@@ -150,7 +150,8 @@ class RestaurantViewModel(
                                     ingredients = item.ingredients,
                                     halfPlatePrice = item.halfPlatePrice,
                                     category = item.category,
-                                    sessionAvailability = item.sessionAvailability,
+                                    sessionAvailability = item.sessionAvailability.orEmpty()
+                                        .filterNotNull().map { it.uppercase() },
                                     imageId = item.images?.firstOrNull()?.id,
                                     image = null
                                 )
@@ -252,9 +253,10 @@ class RestaurantViewModel(
 
 
 
-    private fun isInActiveSession(sessionAvailability: String?, activeSessions: List<String>): Boolean {
-        val session = sessionAvailability?.uppercase()
-        return session.isNullOrBlank() || session == "ALL_DAY" || session in activeSessions
+    private fun isInActiveSession(sessionAvailability: List<String?>?, activeSessions: List<String>): Boolean {
+        val sessions = sessionAvailability.orEmpty().filterNotNull()
+            .map { it.uppercase() }.filter { it.isNotBlank() }
+        return sessions.isEmpty() || "ALL_DAY" in sessions || sessions.any { it in activeSessions }
     }
 
     private fun SessionTimingResponse.toSessionTiming(): SessionTiming? =

@@ -63,7 +63,7 @@ data class ItemListItemResponse(
 	val quantity: String? = null,
 
 	@field:SerializedName("halfPlateQuantity")
-	val halfPlateQuantity: Any? = null,
+	val halfPlateQuantity: String? = null,
 
 	@field:SerializedName("menutype")
 	val menutype: String? = null,
@@ -75,7 +75,7 @@ data class ItemListItemResponse(
 	val isHalfPlateEnabled: Boolean? = false,
 
 	@field:SerializedName("halfPlateDescription")
-	val halfPlateDescription: Any? = null,
+	val halfPlateDescription: String? = null,
 
 	@field:SerializedName("price")
 	val price: Double? = null,
@@ -95,9 +95,9 @@ data class ItemListItemResponse(
 	@field:SerializedName("category")
 	val category: String? = null,
 
-	/** BREAKFAST, LUNCH, DINNER or ALL_DAY; null is treated as ALL_DAY */
+	/** e.g. ["LUNCH","DINNER"]; values are BREAKFAST, LUNCH, DINNER or ALL_DAY. Null/empty is treated as ALL_DAY */
 	@field:SerializedName("sessionAvailability")
-	val sessionAvailability: String? = null
+	val sessionAvailability: List<String?>? = null
 )
 
 data class CategoriesItemResponse(

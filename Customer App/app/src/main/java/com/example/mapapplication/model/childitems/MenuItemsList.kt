@@ -25,19 +25,19 @@ data class ItemList(
     var isAvailable: Boolean,
     var image: Bitmap? = null,
     var quantity: String,
-    val halfPlateQuantity: Any?,
+    val halfPlateQuantity: String?,
     val menuType: String?,
     val description: String?,
     val isHalfPlateEnabled: Boolean = false,
-    val halfPlateDescription: Any?,
+    val halfPlateDescription: String?,
     val price: Double?,
     val name: String?,
     val ingredients: String?,
     val menuId: String?,
     val halfPlatePrice: Double?,
     val category: String?,
-    /** BREAKFAST, LUNCH, DINNER or ALL_DAY */
-    val sessionAvailability: String?,
+    /** Sessions the item is served in: BREAKFAST, LUNCH, DINNER or ALL_DAY */
+    val sessionAvailability: List<String>,
     val imageId : String?,
 
     // ✅ Coil-friendly image URL
