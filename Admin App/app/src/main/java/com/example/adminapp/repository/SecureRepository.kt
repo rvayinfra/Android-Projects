@@ -169,4 +169,12 @@ class SecureRepository @Inject constructor(
     suspend fun createManager(request : ManagersCreateRequest) : Response<ManagersCreateResponse>{
         return api.createManager(request)
     }
+
+    suspend fun deleteBusiness(businessId: String): Response<OnBoardRestaurantResponse> {
+        return api.deleteBusiness(businessId)
+    }
+
+    suspend fun deleteManager(userId: String): Response<ManagersCreateResponse> {
+        return api.deleteBusinessUser(userId)
+    }
 }

@@ -15,7 +15,9 @@ data class HomeUiState(
     val selectedRegion: String = "",
     val imageMap: Map<String, Bitmap> = emptyMap(),
     val isMasterDataLoaded: Boolean,
-    val searchQuery: String = ""
+    val searchQuery: String = "",
+    /** Id of the restaurant whose delete call is in flight, if any. */
+    val deletingRestaurantId: String? = null
 ) {
     val currentTabRestaurants: List<Restaurant>
         get() {

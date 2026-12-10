@@ -239,6 +239,7 @@ class PreviewIHomeViewModel() : IHomeViewModel{
     override fun downloadAndCacheBusinessImage(businessId: String, imageId: String?, context: Context) {}
     override fun loadMasterDataIfNeeded() {}
     override fun onSearchQueryChanged(query: String) {}
+    override fun deleteRestaurant(businessId: String, onSuccess: (String) -> Unit, onError: (String) -> Unit) {}
 
 }
 @Preview

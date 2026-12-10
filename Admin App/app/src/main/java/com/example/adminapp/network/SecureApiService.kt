@@ -166,4 +166,16 @@ interface SecureApiService {
     suspend fun createManager(
         @Body request: ManagersCreateRequest
     ): Response<ManagersCreateResponse>
+
+    /** Admin or superuser only. Also deletes the restaurant's users. Success code "46". */
+    @DELETE("deleteBusiness/{businessId}")
+    suspend fun deleteBusiness(
+        @Path("businessId") businessId: String
+    ): Response<OnBoardRestaurantResponse>
+
+    /** Deletes a restaurant user (manager). Success code "49". */
+    @DELETE("deleteBusinessUser/{userId}")
+    suspend fun deleteBusinessUser(
+        @Path("userId") userId: String
+    ): Response<ManagersCreateResponse>
 }

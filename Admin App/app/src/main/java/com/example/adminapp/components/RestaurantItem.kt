@@ -14,13 +14,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -33,23 +46,31 @@ import com.example.adminapp.utils.enums.RestaurantStatus
 import com.example.adminapp.utils.RestaurantTimings
 
 
+/**
+ * A restaurant card. [onDeleteClick] non-null adds a ⋮ menu with "Delete restaurant";
+ * [isDeleting] dims the card and shows a spinner in place of the menu while the call runs.
+ */
 @Composable
 fun RestaurantItem(
     restaurant: Restaurant,
     imageBitmap: Bitmap?,
+    isDeleting: Boolean = false,
+    deleteEnabled: Boolean = true,
+    onDeleteClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(8.dp)
-            .clickable { onClick() },
+            .alpha(if (isDeleting) 0.5f else 1f)
+            .clickable(enabled = !isDeleting) { onClick() },
         elevation = CardDefaults.cardElevation(4.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
         Row(
             modifier = Modifier
-                .padding(16.dp)
+                .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (onDeleteClick != null) 0.dp else 16.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -89,6 +110,56 @@ fun RestaurantItem(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text("${restaurant.rating} ★", color = Color.White)
+            }
+
+            if (onDeleteClick != null) {
+                RestaurantOverflowMenu(
+                    isDeleting = isDeleting,
+                    enabled = deleteEnabled,
+                    onDeleteClick = onDeleteClick
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestaurantOverflowMenu(
+    isDeleting: Boolean,
+    enabled: Boolean,
+    onDeleteClick: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        if (isDeleting) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = DeleteRed
+            )
+        } else {
+            IconButton(onClick = { expanded = true }, enabled = enabled) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "More options",
+                    tint = if (enabled) Color.DarkGray else Color.LightGray
+                )
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.background(Color.White)
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Delete restaurant", color = DeleteRed) },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = DeleteRed)
+                    },
+                    onClick = {
+                        expanded = false
+                        onDeleteClick()
+                    }
+                )
             }
         }
     }

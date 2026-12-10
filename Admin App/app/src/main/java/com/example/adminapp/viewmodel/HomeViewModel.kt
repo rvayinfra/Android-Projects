@@ -9,6 +9,7 @@ import com.example.adminapp.repository.SecureRepository
 import com.example.adminapp.ui.state.HomeUiState
 import com.example.adminapp.utils.SharedPrefManager
 import com.example.adminapp.utils.enums.RestaurantStatus
+import com.example.adminapp.utils.extensions.failureMessage
 import com.example.adminapp.utils.extensions.toRestaurant
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -188,6 +189,41 @@ class HomeViewModel @Inject constructor(
     override fun onSearchQueryChanged(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
     }
+
+    override fun deleteRestaurant(
+        businessId: String,
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (_uiState.value.deletingRestaurantId != null) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(deletingRestaurantId = businessId) }
+            try {
+                val response = repository.deleteBusiness(businessId)
+                if (response.isSuccessful) {
+                    _uiState.update { state ->
+                        state.copy(
+                            approved = state.approved.filterNot { it.id == businessId },
+                            pending = state.pending.filterNot { it.id == businessId },
+                            onboarded = state.onboarded.filterNot { it.id == businessId },
+                            deletingRestaurantId = null
+                        )
+                    }
+                    onSuccess(
+                        response.body()?.onBoardBusinessResponse?.message
+                            ?: "Restaurant deleted successfully."
+                    )
+                } else {
+                    _uiState.update { it.copy(deletingRestaurantId = null) }
+                    onError(response.failureMessage("Failed to delete restaurant"))
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(deletingRestaurantId = null) }
+                onError(e.message ?: "Failed to delete restaurant")
+            }
+        }
+    }
 }
 interface IHomeViewModel {
     val uiState: StateFlow<HomeUiState>
@@ -200,4 +236,5 @@ interface IHomeViewModel {
     fun downloadAndCacheBusinessImage(businessId: String, imageId: String?,  context: Context)
     fun loadMasterDataIfNeeded()
     fun onSearchQueryChanged(query: String)
+    fun deleteRestaurant(businessId: String, onSuccess: (String) -> Unit, onError: (String) -> Unit)
 }

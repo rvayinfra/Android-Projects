@@ -32,6 +32,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.adminapp.components.LabeledEditTextField
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.adminapp.components.ConfirmDeleteDialog
+import com.example.adminapp.model.data.Restaurant
 
 @Composable
 fun RestaurantListTabContent(
@@ -42,6 +49,26 @@ fun RestaurantListTabContent(
 ) {
 
     val context = LocalContext.current
+    var restaurantToDelete by remember { mutableStateOf<Restaurant?>(null) }
+
+    restaurantToDelete?.let { restaurant ->
+        ConfirmDeleteDialog(
+            title = "Delete restaurant?",
+            message = "\"${restaurant.name}\" and all of its users will be permanently deleted. " +
+                "This can't be undone.",
+            onDismiss = { restaurantToDelete = null },
+            onConfirm = {
+                restaurantToDelete = null
+                restaurant.id?.let { id ->
+                    viewModel.deleteRestaurant(
+                        businessId = id,
+                        onSuccess = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
+                        onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                    )
+                }
+            }
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize()
         .background(Color.LightGray)) {
@@ -87,7 +114,13 @@ fun RestaurantListTabContent(
                         }
                     }
 
-                    RestaurantItem(restaurant, imageBitmap) {
+                    RestaurantItem(
+                        restaurant = restaurant,
+                        imageBitmap = imageBitmap,
+                        isDeleting = restaurant.id != null && state.deletingRestaurantId == restaurant.id,
+                        deleteEnabled = state.deletingRestaurantId == null,
+                        onDeleteClick = restaurant.id?.let { { restaurantToDelete = restaurant } }
+                    ) {
                         when (restaurant.status) {
                             RestaurantStatus.PENDING -> {
                                 navController.navigate(

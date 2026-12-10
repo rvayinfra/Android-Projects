@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.adminapp.repository.SecureRepository
 import com.example.adminapp.ui.state.ManagerUiState
+import com.example.adminapp.utils.extensions.failureMessage
 import com.example.adminapp.utils.extensions.toManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,9 +51,42 @@ class ManagerViewModel @Inject constructor(
             }
         }
     }
+
+    override fun deleteManager(
+        managerId: String,
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (_uiState.value.deletingManagerId != null) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(deletingManagerId = managerId) }
+            try {
+                val response = repository.deleteManager(managerId)
+                if (response.isSuccessful) {
+                    _uiState.update { state ->
+                        state.copy(
+                            managers = state.managers.filterNot { it.id == managerId },
+                            deletingManagerId = null
+                        )
+                    }
+                    onSuccess(
+                        response.body()?.userSignUpResponse?.message ?: "Manager deleted successfully."
+                    )
+                } else {
+                    _uiState.update { it.copy(deletingManagerId = null) }
+                    onError(response.failureMessage("Failed to delete manager"))
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(deletingManagerId = null) }
+                onError(e.message ?: "Failed to delete manager")
+            }
+        }
+    }
 }
 
 interface IManagerViewModel {
     val uiState: StateFlow<ManagerUiState>
     fun getManagerList(businessId : String)
+    fun deleteManager(managerId: String, onSuccess: (String) -> Unit, onError: (String) -> Unit)
 }
