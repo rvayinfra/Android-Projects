@@ -122,7 +122,7 @@ fun SignUpScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.Background)
+            .background(AppColors.Brand)
             .systemBarsPadding()
             .imePadding()
     ) {
@@ -148,7 +148,7 @@ fun SignUpScreen(
                 Text(
                     text = stringResource(R.string.details_request),
                     fontSize = 18.sp,
-                    color = AppColors.LegacyTextSecondary,
+                    color = AppColors.SecondaryGrey, // the lighter legacy grey is hard to read on orange
                     modifier = Modifier.padding(20.dp)
                 )
 
@@ -199,7 +199,7 @@ fun SignUpScreen(
             )
         }
 
-        LoadingOverlay(visible = loading, color = AppColors.LegacyYellow)
+        LoadingOverlay(visible = loading, color = AppColors.Black)
     }
 }
 

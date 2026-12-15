@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import com.example.mapapplication.ui.Theme.AppColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -334,7 +335,7 @@ fun SearchScreen(viewModel: RestaurantViewModel, navController: NavController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(AppColors.Brand)
                 .statusBarsPadding()
         ) {
             BasicTextField(
@@ -349,7 +350,7 @@ fun SearchScreen(viewModel: RestaurantViewModel, navController: NavController) {
                     .fillMaxWidth()
                     .height(65.dp)
                     .padding(horizontal = 10.dp, vertical = 5.dp)
-                    .background(Color.LightGray, shape = RoundedCornerShape(10.dp))
+                    .background(AppColors.White, shape = RoundedCornerShape(10.dp))
                     .clip(RoundedCornerShape(16.dp))
                     .padding(horizontal = 16.dp), // Inner text padding
                 decorationBox = { innerTextField ->
@@ -404,7 +405,14 @@ fun SearchScreen(viewModel: RestaurantViewModel, navController: NavController) {
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-
+            // Results on a white sheet over the orange page (same as the Menu screen)
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = AppColors.Background
+            ) {
             if (query.trim().isEmpty() || query.length == 1) {
                 Box(
                     modifier = Modifier
@@ -479,6 +487,7 @@ fun SearchScreen(viewModel: RestaurantViewModel, navController: NavController) {
                         }
                     }
                 }
+            }
             }
 
 

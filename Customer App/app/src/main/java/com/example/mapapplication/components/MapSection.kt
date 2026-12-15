@@ -2,12 +2,8 @@ package com.example.mapapplication.components
 
 import android.graphics.BitmapFactory
 import android.util.Log
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,11 +15,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
 import com.example.mapapplication.R
 import com.example.mapapplication.viewmodel.HomeViewModel1
@@ -55,7 +49,9 @@ import kotlin.math.sin
 @Composable
 fun MapSection(
     uiState: HomeViewModel1.HomeUiState,
-    onMarkerClick: (String) -> Unit
+    onMarkerClick: (String) -> Unit,
+    /** Keeps the map's own UI (Google logo, camera centre) clear of what overlaps it. */
+    contentPadding: PaddingValues = PaddingValues()
 ) {
 
     val context = LocalContext.current
@@ -295,20 +291,11 @@ fun MapSection(
             restaurantCameraInitialized = false
         }
     }
+    // Edge to edge: no padding, frame or background around the map
     GoogleMap(
-        modifier = Modifier.fillMaxSize()
-            .padding(5.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(
-                1.dp,
-                Color.LightGray.copy(alpha = 0.3f),
-                RoundedCornerShape(16.dp)
-            )
-            .background(Color.White),
+        modifier = Modifier.fillMaxSize(),
         cameraPositionState = cameraPositionState,
-        contentPadding = PaddingValues(
-            bottom = 0.dp
-        )
+        contentPadding = contentPadding
     ) {
         MapEffect(Unit) { map ->
             googleMap = map

@@ -7,20 +7,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
+import com.example.mapapplication.ui.Theme.AppColors
+import com.example.mapapplication.ui.Theme.AppFonts
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.Place
@@ -31,13 +36,50 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Height of the menu / profile circles and the search pill. */
+private val BarItemSize = 48.dp
+
+/** "Enter your Destination" placeholder and typed text in the search pill. */
+private val SearchTextStyle = TextStyle(
+    fontFamily = AppFonts.NotoSans,
+    fontWeight = FontWeight.Normal,
+    fontSize = 16.sp,
+    color = AppColors.PlaceholderGrey
+)
+
+/** White circle with a soft shadow over the map (menu, profile, collapsed search). */
+@Composable
+private fun CircleBarButton(
+    onClick: () -> Unit,
+    imageVector: ImageVector,
+    contentDescription: String
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = AppColors.White,
+        shadowElevation = 6.dp,
+        modifier = Modifier.size(BarItemSize)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = imageVector,
+                contentDescription = contentDescription,
+                tint = AppColors.Black,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+    }
+}
+
 @Composable
 fun TopBar(
     modifier: Modifier = Modifier,
     onMenuClick: () -> Unit,
     onPlaceSelected: (LatLng) -> Unit,
     hasRestaurants: Boolean,
-    isOrderActive: Boolean
+    isOrderActive: Boolean,
+    onProfileClick: () -> Unit = {} // TODO: no profile screen in the customer app yet
 ) {
     val context = LocalContext.current
 
@@ -76,21 +118,18 @@ fun TopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 5.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
 
             // MENU BUTTON
-            IconButton(
+            CircleBarButton(
                 onClick = onMenuClick,
-                modifier = Modifier.size(50.dp)
-            ) {
-                Icon(
-                    Icons.Default.Menu,
-                    contentDescription = "Menu"
-                )
-            }
+                imageVector = Icons.Rounded.Menu,
+                contentDescription = "Menu"
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             // SEARCH UI
             if (showSearchBar && !isOrderActive) {
@@ -98,33 +137,23 @@ fun TopBar(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .padding(start = 8.dp, end = 8.dp)
+                        .height(BarItemSize)
                         .shadow(
                             elevation = 6.dp,
-                            shape = RoundedCornerShape(14.dp)
+                            shape = CircleShape
                         )
                         .background(
-                            Color.White,
-                            RoundedCornerShape(14.dp)
+                            AppColors.White,
+                            CircleShape
                         )
                 ) {
 
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 12.dp),
+                            .padding(start = 16.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = Color.Gray,
-                            modifier = Modifier.size(20.dp)
-                        )
-
-                        Spacer(modifier = Modifier.width(8.dp))
 
                         BasicTextField(
                             value = query,
@@ -184,17 +213,15 @@ fun TopBar(
                             },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
-                            textStyle = TextStyle(
-                                color = Color.Black,
-                                fontSize = 15.sp
-                            ),
+                            textStyle = SearchTextStyle.copy(color = AppColors.Black),
+                            cursorBrush = SolidColor(AppColors.Black),
                             decorationBox = { innerTextField ->
 
                                 if (query.isEmpty()) {
                                     Text(
-                                        text = "Search destination",
-                                        color = Color.Gray,
-                                        fontSize = 15.sp
+                                        text = "Enter your Destination",
+                                        style = SearchTextStyle,
+                                        maxLines = 1
                                     )
                                 }
 
@@ -202,6 +229,7 @@ fun TopBar(
                             }
                         )
 
+                        // Search icon on the right; it becomes a clear button once typing starts
                         if (query.isNotEmpty()) {
 
                             IconButton(
@@ -217,9 +245,23 @@ fun TopBar(
                             ) {
 
                                 Icon(
-                                    Icons.Default.Close,
+                                    Icons.Rounded.Close,
                                     contentDescription = "Clear",
-                                    tint = Color.Gray
+                                    tint = AppColors.Black,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        } else {
+
+                            Box(
+                                modifier = Modifier.size(48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = AppColors.Black,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
@@ -228,26 +270,29 @@ fun TopBar(
 
             } else {
 
+                Spacer(modifier = Modifier.weight(1f))
+
                 // SMALL SEARCH BUTTON
                 if (!isOrderActive) {
 
-                    IconButton(
+                    CircleBarButton(
                         onClick = {
                             showSearchBar = true
                         },
-                        modifier = Modifier.background(
-                            Color.White.copy(alpha = 0.9f),
-                            CircleShape
-                        )
-                    ) {
-
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = "Edit Destination"
-                        )
-                    }
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Edit Destination"
+                    )
                 }
             }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // PROFILE BUTTON
+            CircleBarButton(
+                onClick = onProfileClick,
+                imageVector = Icons.Outlined.Person,
+                contentDescription = "Profile"
+            )
         }
 
         // AUTOCOMPLETE DROPDOWN

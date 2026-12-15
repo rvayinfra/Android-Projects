@@ -1,7 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Base.Theme.MapApplication" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+        <!-- Same brand orange #FFA900 in dark mode -->
+        <item name="colorPrimary">@color/brand_orange</item>
+        <item name="android:windowBackground">@color/brand_orange</item>
     </style>
 </resources>

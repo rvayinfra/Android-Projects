@@ -57,7 +57,7 @@ fun LoadingOverlay(visible: Boolean, color: Color = AppColors.Brand) {
 
 // -------------------- Legacy (pre-redesign) --------------------
 
-/** Full-width yellow button with black text (old XML style). */
+/** Full-width black button with white text; sits on the orange (#FFA900) page background. */
 @Composable
 fun LegacyPrimaryButton(
     text: String,
@@ -68,8 +68,8 @@ fun LegacyPrimaryButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         colors = ButtonDefaults.buttonColors(
-            containerColor = AppColors.LegacyYellow,
-            contentColor = Color.Black
+            containerColor = AppColors.Black,
+            contentColor = AppColors.White
         )
     ) {
         Text(text)

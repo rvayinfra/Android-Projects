@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ArrowForwardIos
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Restaurant
@@ -108,11 +108,14 @@ fun RestaurantItem(
                 MetaText(Icons.Outlined.Schedule, item.etaLabel())
             }
 
+            Spacer(Modifier.width(8.dp))
+
+            // Tall, narrow "❯" (about 22dp high) as in the Home design
             Icon(
-                imageVector = Icons.Filled.KeyboardArrowRight,
+                imageVector = Icons.Rounded.ArrowForwardIos,
                 contentDescription = "Open ${item.name.orEmpty()}",
-                tint = AppColors.TextPrimary,
-                modifier = Modifier.size(30.dp)
+                tint = AppColors.Black,
+                modifier = Modifier.size(26.dp)
             )
         }
     }

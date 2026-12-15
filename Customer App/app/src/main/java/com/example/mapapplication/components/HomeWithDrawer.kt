@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.example.mapapplication.model.childitems.RecyclerData
+import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.ui.activities.jetpackUI.screens.MapHomeScreen
 import com.example.mapapplication.viewmodel.HomeViewModel1
 import kotlinx.coroutines.launch
@@ -34,7 +35,7 @@ fun HomeWithDrawer(
         gesturesEnabled = drawerState.isOpen,
         drawerContent = {
 
-            ModalDrawerSheet {
+            ModalDrawerSheet(drawerContainerColor = AppColors.Brand) {
 
                 Text(
                     text = "Menu",

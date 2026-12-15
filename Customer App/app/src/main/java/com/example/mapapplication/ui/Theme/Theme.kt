@@ -40,7 +40,6 @@ object AppColors {
     val Error = Color(0xFFFF0000)
 
     // ---- Legacy (pre-redesign) ----
-    val LegacyYellow = Color(0xFFFFFF00)     // @color/yellow
     val LegacyTextSecondary = Color(0xFF808080) // @color/grey
     val LegacyLink = Color(0xFF008000)       // @color/green
     val LegacyFieldBorder = Color(0xFFD3D3D3) // @color/light_grey
@@ -49,8 +48,9 @@ object AppColors {
 private val AppLightColorScheme = lightColorScheme(
     primary = AppColors.Brand,
     onPrimary = AppColors.OnBrand,
-    background = AppColors.Background,
-    onBackground = AppColors.TextPrimary,
+    // #FFA900 is the app's background everywhere; white is for sheets, cards and dialogs
+    background = AppColors.Brand,
+    onBackground = AppColors.OnBrand,
     surface = AppColors.Background,
     onSurface = AppColors.TextPrimary,
     error = AppColors.Error,
