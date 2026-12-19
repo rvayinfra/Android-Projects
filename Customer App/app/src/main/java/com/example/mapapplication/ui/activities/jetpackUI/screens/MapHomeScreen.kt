@@ -62,7 +62,6 @@ fun MapHomeScreen(
             )
 
             TopBar(
-                hasRestaurants = state.restaurants.isNotEmpty(),
                 isOrderActive = state.isOrderActive,
                 onMenuClick = onMenuClick,
                 onPlaceSelected = { viewModel.onDestinationSelected(it) },

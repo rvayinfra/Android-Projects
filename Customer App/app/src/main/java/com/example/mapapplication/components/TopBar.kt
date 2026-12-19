@@ -15,12 +15,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
@@ -77,7 +81,6 @@ fun TopBar(
     modifier: Modifier = Modifier,
     onMenuClick: () -> Unit,
     onPlaceSelected: (LatLng) -> Unit,
-    hasRestaurants: Boolean,
     isOrderActive: Boolean,
     onProfileClick: () -> Unit = {} // TODO: no profile screen in the customer app yet
 ) {
@@ -96,9 +99,8 @@ fun TopBar(
 
     var isExpanded by remember { mutableStateOf(false) }
 
-    var showSearchBar by remember {
-        mutableStateOf(!hasRestaurants)
-    }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -132,7 +134,9 @@ fun TopBar(
             Spacer(modifier = Modifier.width(8.dp))
 
             // SEARCH UI
-            if (showSearchBar && !isOrderActive) {
+            // The full search pill stays visible after a destination is picked
+            // (it shows the chosen place), so it can be changed at any time.
+            if (!isOrderActive) {
 
                 Box(
                     modifier = Modifier
@@ -218,10 +222,26 @@ fun TopBar(
                             decorationBox = { innerTextField ->
 
                                 if (query.isEmpty()) {
+                                    // Shrink the hint until it fits on one line, so narrow screens or
+                                    // large system font sizes don't cut it down to "Enter your".
+                                    var hintFontSize by remember { mutableStateOf(SearchTextStyle.fontSize) }
+                                    var hintReady by remember { mutableStateOf(false) }
                                     Text(
                                         text = "Enter your Destination",
-                                        style = SearchTextStyle,
-                                        maxLines = 1
+                                        style = SearchTextStyle.copy(fontSize = hintFontSize),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        onTextLayout = { result ->
+                                            if (result.hasVisualOverflow && hintFontSize.value > 11f) {
+                                                hintFontSize = (hintFontSize.value * 0.92f).sp
+                                            } else {
+                                                hintReady = true
+                                            }
+                                        },
+                                        modifier = Modifier.drawWithContent {
+                                            if (hintReady) drawContent()
+                                        }
                                     )
                                 }
 
@@ -254,7 +274,7 @@ fun TopBar(
                         } else {
 
                             Box(
-                                modifier = Modifier.size(48.dp),
+                                modifier = Modifier.size(40.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -270,19 +290,8 @@ fun TopBar(
 
             } else {
 
+                // Active order: no destination search, keep menu/profile at the edges
                 Spacer(modifier = Modifier.weight(1f))
-
-                // SMALL SEARCH BUTTON
-                if (!isOrderActive) {
-
-                    CircleBarButton(
-                        onClick = {
-                            showSearchBar = true
-                        },
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Edit Destination"
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -324,6 +333,10 @@ fun TopBar(
                         query = prediction.getFullText(null).toString()
                         isExpanded = false
 
+                        // Destination chosen: close the keyboard and leave the field
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+
                         val placeRequest =
                             FetchPlaceRequest.builder(
                                 prediction.placeId,
@@ -337,8 +350,6 @@ fun TopBar(
                                 response.place.latLng?.let { latLng ->
 
                                     onPlaceSelected(latLng)
-
-                                    showSearchBar = false
                                 }
                             }
                             .addOnFailureListener { exception ->

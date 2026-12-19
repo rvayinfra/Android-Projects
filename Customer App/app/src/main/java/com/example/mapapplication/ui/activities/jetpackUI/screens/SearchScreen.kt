@@ -154,181 +154,38 @@ fun SearchScreen(viewModel: RestaurantViewModel, navController: NavController) {
     var totalCount by remember { mutableStateOf(0) }
     totalCount = viewModel.getTotalItemCount()
     val isBottomCartVisible = totalCount > 0
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
     if (showBottomDialog2) {
         selectedItem?.let { item ->
-            //plateQuantitiesStaggred = viewModel.getItemPlateQuantities(item).values.sum()
-            //showCartDialog = false
-            val selectedItemCount = viewModel.getItemPlateQuantities(item).values.sum()
-            ModalBottomSheet(
-                onDismissRequest = { showBottomDialog2 = false },
-                sheetState = sheetState,
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                dragHandle = null // 🔥 Key fix
-            ) {
-                selectedItem?.let { item ->
-                    val imageBitmap = item.image?.asImageBitmap()
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(0.8f)
-                    ) {
-                        imageBitmap?.let {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .heightIn(min = 200.dp, max = 300.dp)
-                                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                            ) {
-                                Image(
-                                    bitmap = imageBitmap,
-                                    contentDescription = item.name,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-
-                                IconButton(
-                                    onClick = { showBottomDialog2 = false
-                                                 //showCartDialog = true
-                                                 //plateQuantitiesStaggred = viewModel.getItemPlateQuantities(item).values.sum()
-                                                 totalCount = viewModel.getTotalItemCount()
-                                              },
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(8.dp)
-                                        .background(Color.White.copy(alpha = 0.7f), shape = CircleShape)
-                                        .size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Close",
-                                        tint = Color.Black
-                                    )
-                                }
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(horizontal = 16.dp, vertical = 16.dp)
-                                .alpha(if (item.isAvailable) 1f else 0.45f)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = item.name.orEmpty(),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp
-                                )
-
-                                if (!item.isAvailable) {
-                                    Text(
-                                        text = "Currently Unavailable",
-                                        color = Color.Red,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                } else if (selectedItemCount == 0) {
-                                    Button(
-                                        onClick = {
-
-                                            if (item.isHalfPlateEnabled == true) {
-                                                showPlateDialog = item
-                                            } else {
-                                                viewModel.addItemToCart(item, PlateType.FULL) // assuming full by default
-                                                //plateQuantitiesStaggred = viewModel.getItemPlateQuantities(item).values.sum()
-                                                totalCount = viewModel.getTotalItemCount()
-                                                showBottomDialog2 = false
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .height(40.dp)
-                                            .width(120.dp),
-                                        contentPadding = PaddingValues(0.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
-                                    ) {
-                                        Text("ADD", fontSize = 15.sp, color = Color.Green)
-                                    }
-                                } else {
-                                    Row(
-                                        modifier = Modifier
-                                            .height(40.dp)
-                                            .background(Color.White, RoundedCornerShape(8.dp))
-                                            .border(1.dp, Color.Gray, RoundedCornerShape(8.dp)),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        IconButton(onClick = {
-
-                                            if (item.isHalfPlateEnabled == true) {
-                                                showCustomizationDialogItem = item
-                                            } else {
-                                                viewModel.decrementItem(item,PlateType.FULL)
-                                               // showCartDialog = false
-                                            }
-                                            //viewModel.decrementItem(item, PlateType.FULL)
-                                            //plateQuantitiesStaggred = viewModel.getItemPlateQuantities(item).values.sum()
-                                        }) {
-                                            Icon(
-                                                Icons.Default.Remove,
-                                                contentDescription = "Remove",
-                                                tint = Color.Green
-                                            )
-                                        }
-
-                                        Text(
-                                            text = selectedItemCount.toString(),
-                                            fontSize = 15.sp,
-                                            modifier = Modifier.padding(horizontal = 8.dp)
-                                        )
-
-                                        IconButton(onClick = {
-
-                                            if (item.isHalfPlateEnabled == true) {
-                                                showCustomizationDialogItem = item
-                                            } else {
-                                                viewModel.incrementItem(item,PlateType.FULL)
-                                               // showCartDialog = false
-                                            }
-                                            //viewModel.incrementItem(item, PlateType.FULL)
-                                            //plateQuantitiesStaggred = viewModel.getItemPlateQuantities(item).values.sum()
-                                        }) {
-                                            Icon(
-                                                Icons.Default.Add,
-                                                contentDescription = "Add",
-                                                tint = Color.Green
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Text(
-                                text = "₹"+item.price.toString(),
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text(
-                                text = item.description.orEmpty(),
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
-                        }
+            ItemDetailSheet(
+                item = item,
+                quantity = viewModel.getItemPlateQuantities(item).values.sum(),
+                onDismiss = { showBottomDialog2 = false },
+                onAdd = {
+                    if (item.isHalfPlateEnabled == true) {
+                        showPlateDialog = item
+                    } else {
+                        viewModel.addItemToCart(item, PlateType.FULL) // assuming full by default
+                        showBottomDialog2 = false
+                    }
+                },
+                onIncrement = {
+                    if (item.isHalfPlateEnabled == true) {
+                        showCustomizationDialogItem = item
+                    } else {
+                        viewModel.incrementItem(item, PlateType.FULL)
+                    }
+                },
+                onDecrement = {
+                    if (item.isHalfPlateEnabled == true) {
+                        showCustomizationDialogItem = item
+                    } else {
+                        viewModel.decrementItem(item, PlateType.FULL)
                     }
                 }
-            }
+            )
         }
     }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1167,3 +1024,151 @@ fun BottomCartBar(itemCount: Int, navController: NavController) {
         }
     }
 }*/
+
+/**
+ * Big photo + name, price, description and ADD / quantity for one dish, in a bottom
+ * sheet. Opened by tapping a dish on the Search screen and a dish photo on the menu
+ * screen (HomeScreen). The caller decides what ADD / + / − do (half/full plate flow).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ItemDetailSheet(
+    item: ItemList,
+    quantity: Int,
+    onDismiss: () -> Unit,
+    onAdd: () -> Unit,
+    onIncrement: () -> Unit,
+    onDecrement: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        dragHandle = null
+    ) {
+        val imageBitmap = item.image?.asImageBitmap()
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.8f)
+        ) {
+            imageBitmap?.let {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .heightIn(min = 200.dp, max = 300.dp)
+                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                ) {
+                    Image(
+                        bitmap = imageBitmap,
+                        contentDescription = item.name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .background(Color.White.copy(alpha = 0.7f), shape = CircleShape)
+                            .size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = Color.Black
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .alpha(if (item.isAvailable) 1f else 0.45f)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = item.name.orEmpty(),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
+                    )
+
+                    if (!item.isAvailable) {
+                        Text(
+                            text = "Currently Unavailable",
+                            color = Color.Red,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else if (quantity == 0) {
+                        Button(
+                            onClick = onAdd,
+                            modifier = Modifier
+                                .height(40.dp)
+                                .width(120.dp),
+                            contentPadding = PaddingValues(0.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                        ) {
+                            Text("ADD", fontSize = 15.sp, color = Color.Green)
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .height(40.dp)
+                                .background(Color.White, RoundedCornerShape(8.dp))
+                                .border(1.dp, Color.Gray, RoundedCornerShape(8.dp)),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = onDecrement) {
+                                Icon(
+                                    Icons.Default.Remove,
+                                    contentDescription = "Remove",
+                                    tint = Color.Green
+                                )
+                            }
+
+                            Text(
+                                text = quantity.toString(),
+                                fontSize = 15.sp,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
+
+                            IconButton(onClick = onIncrement) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "Add",
+                                    tint = Color.Green
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "₹" + item.price.toString(),
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = item.description.orEmpty(),
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        }
+    }
+}

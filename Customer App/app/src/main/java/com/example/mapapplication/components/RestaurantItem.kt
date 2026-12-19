@@ -3,18 +3,20 @@ package com.example.mapapplication.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowForwardIos
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Restaurant
@@ -31,20 +33,41 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mapapplication.R
 import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.utility.toDistanceText
 
-private val CardShape = RoundedCornerShape(16.dp)
+/** Shape and border of the white list cards (restaurants here, dishes on the menu screen). */
+internal val ListCardShape = RoundedCornerShape(16.dp)
+internal val ListCardBorder = Color(0xFFEDEDED)
+private val CardShape = ListCardShape
 private val ImageShape = RoundedCornerShape(12.dp)
-private val CardBorder = Color(0xFFEDEDED)
+private val CardBorder = ListCardBorder
 private val HighlightBackground = Color(0xFFFFF6E0)
 private val ImagePlaceholder = Color(0xFFF2F2F2)
+private val ImageSize = 84.dp
+
+/**
+ * Card title with Poppins' extra space above the letters trimmed, so the name's
+ * top sits level with the photo's top edge instead of a few dp below it.
+ */
+private val NameStyle = AppTextStyles.RestaurantName.copy(
+    lineHeight = 22.sp,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.Both
+    )
+)
 
 /** Restaurant card: photo · name · rating & distance · ETA · chevron. */
 @Composable
@@ -74,6 +97,9 @@ fun RestaurantItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // Row height = tallest child's natural height (the photo, or the text
+                // column with a large font), so the text column can fill it
+                .height(IntrinsicSize.Min)
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -82,16 +108,30 @@ fun RestaurantItem(
 
             Spacer(Modifier.width(14.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
+            // Same height as the photo: name lines up with the photo's top edge,
+            // ETA with its bottom edge. The name and ETA each get an equal-height
+            // slot, so the rating/distance row sits exactly in the middle even
+            // though the name line is taller than the ETA line.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    // Fills the Row, which is as tall as the photo or, with a large
+                    // system font, as tall as the text needs (never cut off)
+                    .fillMaxHeight()
+                    .padding(bottom = 2.dp)
+            ) {
 
-                Text(
-                    text = item.name.orEmpty(),
-                    style = AppTextStyles.RestaurantName,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.TopStart
+                ) {
+                    Text(
+                        text = item.name.orEmpty(),
+                        style = NameStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // TODO: no rating in the business API yet; same placeholder as before
@@ -103,19 +143,23 @@ fun RestaurantItem(
                     MetaText(Icons.Outlined.LocationOn, item.distanceInMeters.toDistanceText())
                 }
 
-                Spacer(Modifier.height(6.dp))
-
-                MetaText(Icons.Outlined.Schedule, item.etaLabel())
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.BottomStart
+                ) {
+                    MetaText(Icons.Outlined.Schedule, item.etaLabel())
+                }
             }
 
             Spacer(Modifier.width(8.dp))
 
-            // Tall, narrow "❯" (about 22dp high) as in the Home design
+            // "❯" from the Home design. The drawable's stroke only spans 14 of its 24
+            // viewport units, so 36dp gives a glyph about 21dp tall, as in the design.
             Icon(
-                imageVector = Icons.Rounded.ArrowForwardIos,
+                painter = painterResource(R.drawable.ic_chevron_right),
                 contentDescription = "Open ${item.name.orEmpty()}",
                 tint = AppColors.Black,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(36.dp)
             )
         }
     }
@@ -124,7 +168,7 @@ fun RestaurantItem(
 @Composable
 private fun RestaurantImage(item: RecyclerData) {
     val imageModifier = Modifier
-        .size(84.dp)
+        .size(ImageSize)
         .clip(ImageShape)
 
     if (item.image != null) {

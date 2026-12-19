@@ -1,6 +1,7 @@
 package com.example.mapapplication.ui.activities.jetpackUI.screens
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,7 +34,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -58,7 +61,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +77,8 @@ import com.example.mapapplication.components.BackCircleButton
 import com.example.mapapplication.components.FoodImage
 import com.example.mapapplication.components.FoodType
 import com.example.mapapplication.components.FoodTypeIcon
-import com.example.mapapplication.components.LightDivider
+import com.example.mapapplication.components.ListCardBorder
+import com.example.mapapplication.components.ListCardShape
 import com.example.mapapplication.components.NonVegRed
 import com.example.mapapplication.components.QuantityStepper
 import com.example.mapapplication.components.SearchBackground
@@ -95,6 +102,28 @@ lateinit var restaurantName : String
 lateinit var restaurantId : String
 
 private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+
+/**
+ * Dish name / price with Poppins' extra space above the first line trimmed, so the
+ * name's top sits level with the veg/non-veg icon and the photo instead of a few dp
+ * below. Only the first line's top is trimmed, so a two-line name keeps its spacing.
+ */
+private fun trimmedTop(style: TextStyle) = style.copy(
+    lineHeight = 23.sp,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.FirstLineTop
+    )
+)
+/**
+ * Upward nudge for the dish name and price, chosen on device so the name sits level
+ * with the veg/non-veg icon. In sp, not dp: the gap it removes is part of the font,
+ * so it grows with the system font size and the nudge grows with it.
+ */
+private val DishTitleNudge = (-4).sp
+private val DishNameStyle = trimmedTop(AppTextStyles.MenuDishName)
+private val DishPriceStyle = trimmedTop(AppTextStyles.MenuDishPrice)
 
 /** Menu of the tapped restaurant: header card, search, veg/non-veg filter, items, cart bar. */
 @Composable
@@ -249,6 +278,32 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
 
     var showPlateDialog by remember { mutableStateOf<ItemList?>(null) }
     var showCustomizationDialogItem by remember { mutableStateOf<ItemList?>(null) }
+    // Dish whose photo was tapped → big-photo sheet (same one as the Search screen)
+    var detailItem by remember { mutableStateOf<ItemList?>(null) }
+
+    // ADD / + / − for a dish, shared by its card and its big-photo sheet:
+    // half-plate dishes go through the Half/Full dialogs, others add a full plate.
+    val onAdd: (ItemList) -> Unit = { item ->
+        if (item.isHalfPlateEnabled) {
+            showPlateDialog = item
+        } else {
+            viewModel.addItemToCart(item, PlateType.FULL)
+        }
+    }
+    val onIncrement: (ItemList) -> Unit = { item ->
+        if (item.isHalfPlateEnabled) {
+            showCustomizationDialogItem = item
+        } else {
+            viewModel.incrementItem(item, PlateType.FULL)
+        }
+    }
+    val onDecrement: (ItemList) -> Unit = { item ->
+        if (item.isHalfPlateEnabled) {
+            showCustomizationDialogItem = item
+        } else {
+            viewModel.decrementItem(item, PlateType.FULL)
+        }
+    }
 
     val totalCount = viewModel.getTotalItemCount()
 
@@ -319,7 +374,7 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
                             color = VegGreen,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp)
+                            modifier = Modifier.padding(start = 16.dp, end = 20.dp, top = 4.dp)
                         )
                     }
                 }
@@ -358,28 +413,10 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
                             MenuItemRow(
                                 item = item,
                                 quantity = viewModel.getItemPlateQuantities(item).values.sum(),
-                                showDivider = index != items.lastIndex,
-                                onAdd = {
-                                    if (item.isHalfPlateEnabled) {
-                                        showPlateDialog = item
-                                    } else {
-                                        viewModel.addItemToCart(item, PlateType.FULL)
-                                    }
-                                },
-                                onIncrement = {
-                                    if (item.isHalfPlateEnabled) {
-                                        showCustomizationDialogItem = item
-                                    } else {
-                                        viewModel.incrementItem(item, PlateType.FULL)
-                                    }
-                                },
-                                onDecrement = {
-                                    if (item.isHalfPlateEnabled) {
-                                        showCustomizationDialogItem = item
-                                    } else {
-                                        viewModel.decrementItem(item, PlateType.FULL)
-                                    }
-                                }
+                                onImageClick = { detailItem = item },
+                                onAdd = { onAdd(item) },
+                                onIncrement = { onIncrement(item) },
+                                onDecrement = { onDecrement(item) }
                             )
                         }
                     }
@@ -421,6 +458,24 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
         }
     }
 
+    // ---------------- Big photo of a dish (tap on its photo) ----------------
+    // Declared before the plate dialogs so those open on top of it.
+    detailItem?.let { item ->
+        ItemDetailSheet(
+            item = item,
+            quantity = viewModel.getItemPlateQuantities(item).values.sum(),
+            onDismiss = { detailItem = null },
+            onAdd = {
+                onAdd(item)
+                // Full plate added straight away → close, as on the Search screen.
+                // Half-plate dishes close after Half/Full is picked (PortionDialog).
+                if (!item.isHalfPlateEnabled) detailItem = null
+            },
+            onIncrement = { onIncrement(item) },
+            onDecrement = { onDecrement(item) }
+        )
+    }
+
     // ---------------- Half / full plate dialogs (same flow as before) ----------------
     showCustomizationDialogItem?.let { item ->
         CustomizationDialog(
@@ -443,6 +498,7 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
             onConfirm = { plate ->
                 viewModel.addItemToCart(item, plate)
                 showPlateDialog = null
+                detailItem = null // added from the big-photo sheet → close it too
             }
         )
     }
@@ -525,7 +581,7 @@ private fun FoodTypeToggle(
         verticalAlignment = Alignment.CenterVertically
     ) {
         FoodTypeIcon(menuType)
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(16.dp))
         Text(
             text = label,
             style = AppTextStyles.MenuToggleLabel
@@ -553,7 +609,7 @@ private fun CategoryHeader(name: String, expanded: Boolean, onToggle: () -> Unit
             .fillMaxWidth()
             .background(AppColors.Background)
             .clickable(onClick = onToggle)
-            .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -573,21 +629,40 @@ private fun CategoryHeader(name: String, expanded: Boolean, onToggle: () -> Unit
 private fun MenuItemRow(
     item: ItemList,
     quantity: Int,
-    showDivider: Boolean,
+    onImageClick: () -> Unit,
     onAdd: () -> Unit,
     onIncrement: () -> Unit,
     onDecrement: () -> Unit
 ) {
     val isAvailable = item.isAvailable
+    val titleNudge = with(LocalDensity.current) { DishTitleNudge.toDp() }
 
-    Column {
+    // White card like the restaurant cards on the home sheet (same shape, border,
+    // shadow); cards are spaced apart instead of separated by a divider.
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = ListCardShape,
+        colors = CardDefaults.cardColors(containerColor = AppColors.Background),
+        border = BorderStroke(1.dp, ListCardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(10.dp)
                 .alpha(if (isAvailable) 1f else 0.5f)
         ) {
-            FoodImage(bitmap = item.image, size = 92.dp)
+            // Tap the photo → big photo, like on the Search screen (which also only
+            // opens it for available dishes). Nothing to enlarge while it's loading.
+            FoodImage(
+                bitmap = item.image,
+                size = 92.dp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(enabled = isAvailable && item.image != null, onClick = onImageClick)
+            )
 
             Spacer(Modifier.width(14.dp))
 
@@ -597,15 +672,20 @@ private fun MenuItemRow(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = item.name.orEmpty(),
-                        style = AppTextStyles.MenuDishName,
+                        style = DishNameStyle,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        // Poppins still leaves a gap above the letters: nudge up to sit
+                        // level with the veg/non-veg icon
+                        modifier = Modifier
+                            .weight(1f)
+                            .offset(y = titleNudge)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = (item.price ?: 0.0).toRupeeText(),
-                        style = AppTextStyles.MenuDishPrice
+                        style = DishPriceStyle,
+                        modifier = Modifier.offset(y = titleNudge) // stays level with the name
                     )
                 }
 
@@ -642,10 +722,6 @@ private fun MenuItemRow(
                     }
                 }
             }
-        }
-
-        if (showDivider) {
-            HorizontalDivider(color = LightDivider, modifier = Modifier.padding(horizontal = 20.dp))
         }
     }
 }

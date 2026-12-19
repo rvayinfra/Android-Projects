@@ -53,6 +53,10 @@ private val AppLightColorScheme = lightColorScheme(
     onBackground = AppColors.OnBrand,
     surface = AppColors.Background,
     onSurface = AppColors.TextPrimary,
+    // No tonal tint: by default Material 3 blends `primary` (our orange) into white
+    // Cards/Surfaces/menus/dialogs that have elevation, making them off-white. The
+    // design wants them pure white; elevation still shows as a shadow.
+    surfaceTint = Color.Transparent,
     error = AppColors.Error,
 )
 
