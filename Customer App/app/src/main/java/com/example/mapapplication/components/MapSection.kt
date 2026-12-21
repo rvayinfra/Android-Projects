@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.scale
 import com.example.mapapplication.R
+import com.example.mapapplication.utility.toTitleCase
 import com.example.mapapplication.viewmodel.HomeViewModel1
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -285,6 +286,36 @@ fun MapSection(
         }
         }
     }
+    // Destination cleared (not on first launch): leave the tilted route view and
+    // centre back on the user, like before a destination was entered.
+    var hadDestination by remember { mutableStateOf(destination != null) }
+    LaunchedEffect(destination) {
+        if (destination != null) {
+            hadDestination = true
+            return@LaunchedEffect
+        }
+        if (!hadDestination || uiState.isOrderActive) return@LaunchedEffect
+        hadDestination = false
+
+        val location = uiState.currentLocation ?: return@LaunchedEffect
+        isProgrammaticMove = true
+        try {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(location)
+                        .zoom(15f)
+                        .bearing(0f)
+                        .tilt(0f)
+                        .build()
+                ),
+                durationMs = 1000
+            )
+        } finally {
+            isProgrammaticMove = false
+        }
+    }
+
     LaunchedEffect(hasRestaurants) {
 
         if (!hasRestaurants) {
@@ -341,7 +372,7 @@ fun MapSection(
 
                 Marker(
                     state = markerState,
-                    title = restaurant.name,
+                    title = restaurant.name.toTitleCase(),
                     onClick = {
 
                         Log.d("MARKER", "Clicked ${restaurant.name}")
@@ -365,7 +396,7 @@ fun MapSection(
                     state = MarkerState(
                         position = restaurant.locationPoint
                     ),
-                    title = restaurant.name,
+                    title = restaurant.name.toTitleCase(),
                 )
             }
 

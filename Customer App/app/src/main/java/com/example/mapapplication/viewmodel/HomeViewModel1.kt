@@ -285,8 +285,17 @@ class HomeViewModel1(
         }
     }
 
+    /**
+     * Bumped whenever the destination is chosen or cleared. Route, restaurant and ETA
+     * requests remember it when they start and drop their result if it changed meanwhile,
+     * so a reply for an old (or cleared) destination never brings restaurants back.
+     */
+    @Volatile private var destinationVersion = 0
+
     // DESTINATION SELECTED
     fun onDestinationSelected(destination: LatLng) {
+        destinationVersion++
+
         _uiState.update {
             it.copy(destination = destination)
         }
@@ -298,6 +307,49 @@ class HomeViewModel1(
         fetchRoute()
 
         startNavigationTracking()
+    }
+
+    /**
+     * User erased the whole destination: stop tracking the route, drop the restaurants
+     * and route, and go back to the welcome state ("Welcome to rVay!").
+     */
+    fun onDestinationCleared() {
+        val state = _uiState.value
+        if (state.isOrderActive) return
+        if (state.destination == null && state.restaurants.isEmpty() && !state.isRestaurantLoading) return
+
+        destinationVersion++
+
+        stopRouteUpdates()
+        stopRestaurantUpdates()
+
+        // Forget everything that belonged to the old route
+        routeFetchedForDestination = null
+        lastRouteFetchTime = 0L
+        lastFetchTime = 0L
+        lastEtaLocation = null
+        shouldRefreshVisibleRestaurantEta = false
+        pendingRestaurants = emptyList()
+        pendingNewRestaurants = emptyList()
+        pendingVisibleRestaurants = emptyList()
+        visibleRestaurantCache.clear()
+        rejectedRestaurantCache.clear()
+        uTurnVerdictCache.clear()
+
+        _uiState.update {
+            it.copy(
+                destination = null,
+                restaurants = emptyList(),
+                route = emptyList(),
+                traveledRoute = emptyList(),
+                remainingRoute = emptyList(),
+                polygonPoints = emptyList(),
+                zoomLevelPoints = emptyList(),
+                isRestaurantLoading = false,
+                highlightedRestaurantId = null,
+                screenState = ScreenState.PLACEHOLDER
+            )
+        }
     }
 
     fun startRouteUpdates() {
@@ -465,9 +517,14 @@ class HomeViewModel1(
             GetBusinessListRequest(origin, destination, boundariesList)
         )
 
+        val version = destinationVersion
+
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val response = repository.getRestaurants2(request)
+
+                // Destination cleared or changed while this was loading
+                if (version != destinationVersion) return@launch
 
                 if (response.isSuccessful) {
                     //val newList = mapToRecyclerData(response.body())
@@ -677,6 +734,8 @@ class HomeViewModel1(
         // could start two matrix batches for the same restaurants.
         if (!isProcessingRestaurants.compareAndSet(false, true)) return
 
+        val version = destinationVersion
+
         viewModelScope.launch {
 
             try {
@@ -711,6 +770,9 @@ class HomeViewModel1(
                     val uTurnDeferred = async { resolveUTurnVerdicts(current, restaurants) }
                     etaDeferred.await() to uTurnDeferred.await()
                 }
+
+                // Destination cleared or changed while the ETAs were loading
+                if (version != destinationVersion) return@launch
 
                 restaurants.forEach { restaurant ->
                     val eta = etas[restaurant.id]
@@ -1356,6 +1418,8 @@ class HomeViewModel1(
         if (routeFetchInFlight) return
         routeFetchInFlight = true
 
+        val version = destinationVersion
+
         viewModelScope.launch(Dispatchers.IO) {
 
             try {
@@ -1369,6 +1433,9 @@ class HomeViewModel1(
                     request,
                     RoutesFieldMask.ROUTE_POLYLINE
                 )
+
+                // Destination cleared or changed while this was loading
+                if (version != destinationVersion) return@launch
 
                 if (response.isSuccessful) {
 

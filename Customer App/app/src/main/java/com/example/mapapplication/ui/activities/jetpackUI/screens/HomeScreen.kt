@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.mapapplication.R
 import com.example.mapapplication.components.AddButton
 import com.example.mapapplication.components.BackCircleButton
 import com.example.mapapplication.components.FoodImage
@@ -95,6 +97,8 @@ import com.example.mapapplication.ui.Theme.AppFonts
 import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.utility.PlateType
 import com.example.mapapplication.utility.toDistanceText
+import com.example.mapapplication.utility.toSentenceCase
+import com.example.mapapplication.utility.toTitleCase
 import com.example.mapapplication.viewmodel.RestaurantViewModel
 import kotlinx.coroutines.launch
 
@@ -205,13 +209,14 @@ private fun MenuHeader(name: String, restaurant: RecyclerData?, onBack: () -> Un
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = name,
+                        text = name.toTitleCase(),
                         style = AppTextStyles.MenuRestaurantName,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    val subtitle = restaurant?.description?.takeIf { it.isNotBlank() }
+                    // Addresses keep their own casing (road names, "MG Road"...)
+                    val subtitle = restaurant?.description?.takeIf { it.isNotBlank() }?.toSentenceCase()
                         ?: restaurant?.address?.takeIf { it.isNotBlank() }
                     if (subtitle != null) {
                         Text(
@@ -613,7 +618,7 @@ private fun CategoryHeader(name: String, expanded: Boolean, onToggle: () -> Unit
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = name,
+            text = name.toTitleCase(),
             style = AppTextStyles.MenuSectionHeading,
             modifier = Modifier.weight(1f)
         )
@@ -671,7 +676,7 @@ private fun MenuItemRow(
                     FoodTypeIcon(item.menuType, modifier = Modifier.padding(top = 2.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = item.name.orEmpty(),
+                        text = item.name.toTitleCase(),
                         style = DishNameStyle,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -692,7 +697,7 @@ private fun MenuItemRow(
                 if (!item.description.isNullOrBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = item.description,
+                        text = item.description.toSentenceCase(),
                         fontFamily = AppFonts.NotoSans, // spec: Noto Sans for descriptive text
                         color = AppColors.TextSecondary,
                         fontSize = 12.sp,
@@ -742,7 +747,7 @@ private fun MenuJumpButton(categories: List<CategoriesItem>, onCategorySelected:
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.RestaurantMenu,
+                    painter = painterResource(R.drawable.ic_utensils),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(18.dp)
@@ -764,7 +769,7 @@ private fun MenuJumpButton(categories: List<CategoriesItem>, onCategorySelected:
                     text = {
                         Row(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = category.name.orEmpty(),
+                                text = category.name.toTitleCase(),
                                 color = AppColors.TextPrimary,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f)
@@ -834,7 +839,7 @@ private fun PortionDialog(item: ItemList, onDismiss: () -> Unit, onConfirm: (Pla
         title = { Text("Choose Portion Size", fontWeight = FontWeight.Bold) },
         text = {
             Column {
-                Text("Select portion size for ${item.name}", color = AppColors.TextSecondary)
+                Text("Select portion size for ${item.name.toTitleCase()}", color = AppColors.TextSecondary)
                 Spacer(modifier = Modifier.height(12.dp))
                 PortionOption("Half Plate", item.halfPlatePrice, selectedPlate == PlateType.HALF) {
                     selectedPlate = PlateType.HALF

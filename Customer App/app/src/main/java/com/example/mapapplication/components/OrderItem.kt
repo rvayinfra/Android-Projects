@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mapapplication.model.responses.OrdersListItem
+import com.example.mapapplication.utility.toTitleCase
 
 @Composable
 fun OrderItem(order: OrdersListItem) {
@@ -43,7 +44,7 @@ fun OrderItem(order: OrdersListItem) {
 
             //  Restaurant Name
             Text(
-                text = order.businessName.orEmpty(),
+                text = order.businessName.toTitleCase(),
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp
             )
@@ -59,7 +60,7 @@ fun OrderItem(order: OrdersListItem) {
 
             Text(
                 text = displayItems.joinToString("\n") {
-                    "${it.quantity ?: 0} x ${it.name.orEmpty()}"
+                    "${it.quantity ?: 0} x ${it.name.toTitleCase()}"
                 }
             )
 

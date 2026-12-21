@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.ui.Theme.AppTextStyles
+import com.example.mapapplication.utility.toTitleCase
 import com.example.mapapplication.viewmodel.HomeViewModel1
 import java.util.Locale
 
@@ -162,7 +163,7 @@ fun OrderDetailsSection(
         Spacer(Modifier.height(4.dp))
 
         Text(
-            text = order.restaurantName,
+            text = order.restaurantName.toTitleCase(),
             style = AppTextStyles.OrderRestaurantName
         )
 
@@ -223,7 +224,7 @@ fun OrderDetailsSection(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = item.itemName,
+                                    text = item.itemName.toTitleCase(),
                                     color = AppColors.TextPrimary,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 15.sp

@@ -542,8 +542,11 @@ class RestaurantViewModel(
         val taxableAmount = getFinalTotal()
         val cgst = taxableAmount * 0.025
         val sgst = taxableAmount * 0.025
-        return taxableAmount + cgst + sgst
+        return taxableAmount + getPlatformFee() + cgst + sgst
     }
+
+    /** Flat platform fee added to every order (not taxed). Zero for an empty cart. */
+    fun getPlatformFee(): Double = if (_cartItems.isEmpty()) 0.0 else PLATFORM_FEE
     fun getCGST(): Double {
        // return (getSubtotal() - getDiscountAmount()) * 0.025
         return getFinalTotal() * 0.025
@@ -610,5 +613,9 @@ class RestaurantViewModel(
                 rowTotal = unitPrice * cartItem.quantity
             )
         }
+    }
+
+    companion object {
+        const val PLATFORM_FEE = 10.0
     }
 }

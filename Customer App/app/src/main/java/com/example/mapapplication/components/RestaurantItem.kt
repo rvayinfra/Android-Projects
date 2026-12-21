@@ -45,6 +45,7 @@ import com.example.mapapplication.model.childitems.RecyclerData
 import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.utility.toDistanceText
+import com.example.mapapplication.utility.toTitleCase
 
 /** Shape and border of the white list cards (restaurants here, dishes on the menu screen). */
 internal val ListCardShape = RoundedCornerShape(16.dp)
@@ -126,7 +127,7 @@ fun RestaurantItem(
                     contentAlignment = Alignment.TopStart
                 ) {
                     Text(
-                        text = item.name.orEmpty(),
+                        text = item.name.toTitleCase(),
                         style = NameStyle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

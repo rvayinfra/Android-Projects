@@ -59,6 +59,7 @@ import com.example.mapapplication.model.menuList.CartItem
 import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.ui.Theme.AppTextStyles
 import com.example.mapapplication.utility.PlateType
+import com.example.mapapplication.utility.toTitleCase
 import com.example.mapapplication.viewmodel.RestaurantViewModel
 
 private val CartSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -76,6 +77,7 @@ fun CartScreen(
     val appliedCoupon by viewModel.appliedCoupon.collectAsState()
     val itemTotal = viewModel.getSubtotal()
     val discount = viewModel.getDiscountAmount()
+    val platformFee = viewModel.getPlatformFee()
     val gst = viewModel.getCGST() + viewModel.getSGST()
     val toPay = viewModel.getFinalTotalWithGST()
 
@@ -110,7 +112,7 @@ fun CartScreen(
                         style = AppTextStyles.CartTitle
                     )
                     val subtitle = listOfNotNull(
-                        restaurantNameOrNull(),
+                        restaurantNameOrNull()?.toTitleCase(),
                         restaurant?.estimatedTime.etaOrNull()?.let { "ETA $it" }
                     ).joinToString(" · ")
                     if (subtitle.isNotEmpty()) {
@@ -184,6 +186,7 @@ fun CartScreen(
                         BillSummary(
                             itemTotal = itemTotal,
                             discount = discount,
+                            platformFee = platformFee,
                             gst = gst,
                             toPay = toPay
                         )
@@ -219,7 +222,7 @@ private fun CartItemRow(
     onDecrement: () -> Unit
 ) {
     val food = cartItem.item
-    val name = food?.name ?: "Unnamed"
+    val name = food?.name?.takeIf { it.isNotBlank() }?.toTitleCase() ?: "Unnamed"
     val title = if (food?.isHalfPlateEnabled == true) {
         "$name (${if (cartItem.plateType == PlateType.HALF) "Half" else "Full"})"
     } else {
@@ -335,7 +338,13 @@ private fun CouponCard(
 }
 
 @Composable
-private fun BillSummary(itemTotal: Double, discount: Double, gst: Double, toPay: Double) {
+private fun BillSummary(
+    itemTotal: Double,
+    discount: Double,
+    platformFee: Double,
+    gst: Double,
+    toPay: Double
+) {
     Column(modifier = Modifier.padding(top = 22.dp)) {
         Text(
             text = "Bill Summary",
@@ -350,6 +359,7 @@ private fun BillSummary(itemTotal: Double, discount: Double, gst: Double, toPay:
                 .padding(horizontal = 16.dp, vertical = 6.dp)
         ) {
             BillRow("Item total", itemTotal.toRupeeText())
+            BillRow("Platform fee", platformFee.toRupeeText())
             if (discount > 0.0) {
                 BillRow("Coupon discount", "−" + discount.toRupeeText(), valueColor = VegGreen)
             }

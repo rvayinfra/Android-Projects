@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,6 +125,7 @@ fun QuantityStepper(
         Text(
             text = quantity.toString(),
             style = AppTextStyles.StepperQuantity,
+            textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 18.dp)
         )
         StepperIcon(Icons.Filled.Add, "Increase", onIncrement)

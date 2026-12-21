@@ -65,6 +65,7 @@ fun MapHomeScreen(
                 isOrderActive = state.isOrderActive,
                 onMenuClick = onMenuClick,
                 onPlaceSelected = { viewModel.onDestinationSelected(it) },
+                onDestinationCleared = viewModel::onDestinationCleared,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
             )

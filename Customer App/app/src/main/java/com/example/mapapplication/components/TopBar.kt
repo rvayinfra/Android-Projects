@@ -82,6 +82,8 @@ fun TopBar(
     onMenuClick: () -> Unit,
     onPlaceSelected: (LatLng) -> Unit,
     isOrderActive: Boolean,
+    /** The destination text was erased completely (backspace or the clear button). */
+    onDestinationCleared: () -> Unit = {},
     onProfileClick: () -> Unit = {} // TODO: no profile screen in the customer app yet
 ) {
     val context = LocalContext.current
@@ -166,6 +168,9 @@ fun TopBar(
                                 query = text
 
                                 searchJob?.cancel()
+
+                                // Whole destination erased: back to the welcome state
+                                if (text.isBlank()) onDestinationCleared()
 
                                 if (text.trim().length <= 2) {
                                     predictions = emptyList()
@@ -261,6 +266,7 @@ fun TopBar(
                                     predictions = emptyList()
                                     isExpanded = false
                                     lastSearch = ""
+                                    onDestinationCleared()
                                 }
                             ) {
 

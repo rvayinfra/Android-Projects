@@ -145,7 +145,7 @@ object AppTextStyles {
     /** "No U-Turns" / "No Sudden Stops" / "Easy Access", centred under the tiles. */
     val LandingPointLabel = TextStyle(
         fontFamily = AppFonts.Poppins,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 18.sp,
         color = AppColors.Black,
@@ -155,7 +155,7 @@ object AppTextStyles {
     /** "Tap on the restaurant of your choice" above the list. */
     val SheetHeading = TextStyle(
         fontFamily = AppFonts.Poppins,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.Normal,
         fontSize = 20.sp,
         color = AppColors.Black,
     )

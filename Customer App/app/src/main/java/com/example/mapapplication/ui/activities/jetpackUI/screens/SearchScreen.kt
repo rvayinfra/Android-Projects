@@ -116,6 +116,8 @@ import com.example.mapapplication.ui.Theme.BottleGreen
 import com.example.mapapplication.utility.Constants.Companion.BUSINESS_ID
 import com.example.mapapplication.utility.PlateType
 import com.example.mapapplication.utility.SharedPrefManager
+import com.example.mapapplication.utility.toSentenceCase
+import com.example.mapapplication.utility.toTitleCase
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -388,7 +390,7 @@ fun SearchScreen(viewModel: RestaurantViewModel, navController: NavController) {
                     title = { Text("Choose Portion Size") },
                     text = {
                         Column {
-                            Text("Select portion size for ${item.name}")
+                            Text("Select portion size for ${item.name.toTitleCase()}")
                             Spacer(modifier = Modifier.height(16.dp))
 
                             // Half Plate Option
@@ -522,7 +524,7 @@ fun FoodListItem(
 
             item?.name?.let {
                 Text(
-                    it,
+                    it.toTitleCase(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (isAvailable) Color.Black else Color.Gray
                 )
@@ -540,7 +542,7 @@ fun FoodListItem(
             Spacer(modifier = Modifier.height(6.dp))
 
             item?.description?.let {
-                ExpandableText(it)
+                ExpandableText(it.toSentenceCase())
             }
 
             // Show unavailable status
@@ -800,7 +802,7 @@ fun StaggeredCard(
                 ) {
                     Column {
                         Text(
-                            text = item.name.orEmpty(),
+                            text = item.name.toTitleCase(),
                             fontSize = 14.sp,
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold
@@ -913,7 +915,7 @@ fun CustomizationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Customize ${item.name}") },
+        title = { Text("Customize ${item.name.toTitleCase()}") },
         text = {
             Column {
                 PlateType.values().forEach { type ->
@@ -1099,7 +1101,7 @@ internal fun ItemDetailSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = item.name.orEmpty(),
+                        text = item.name.toTitleCase(),
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp
                     )
@@ -1164,7 +1166,7 @@ internal fun ItemDetailSheet(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = item.description.orEmpty(),
+                    text = item.description.toSentenceCase(),
                     fontSize = 14.sp,
                     modifier = Modifier.padding(top = 8.dp)
                 )
