@@ -525,6 +525,44 @@ object AppTextStyles {
         color = AppColors.Black,
     )
 
+    // ---- Account screen (Account spec v12) ----
+    /** "Home" in the white back pill. */
+    val AccountBackLabel = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        color = AppColors.Black,
+    )
+    /** "Account". */
+    val AccountTitle = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.Medium,
+        fontSize = 26.sp,
+        lineHeight = 34.sp,
+        color = AppColors.Black,
+    )
+    /** Menu row name, e.g. "My Details". */
+    val AccountRowName = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.Medium,
+        fontSize = 17.sp,
+        color = AppColors.Black,
+    )
+    /** Menu row subtitle, e.g. "Name, Mobile, Email". */
+    val AccountRowSubtitle = TextStyle(
+        fontFamily = AppFonts.NotoSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        color = AppColors.PlaceholderGrey,
+    )
+    /** "rVay version 1.0.0". */
+    val AccountVersion = TextStyle(
+        fontFamily = AppFonts.NotoSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.sp,
+        color = AppColors.PlaceholderGrey,
+    )
+
     /** Legal footer; links use Medium + underline on top of this. */
     val Terms = TextStyle(
         fontFamily = AppFonts.NotoSans,

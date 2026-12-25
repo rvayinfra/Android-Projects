@@ -1,8 +1,17 @@
 package com.example.mapapplication.ui.activities.jetpackUI.screens.auth
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -32,8 +42,13 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -42,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import com.example.mapapplication.R
 import com.example.mapapplication.ui.Theme.AppColors
 import com.example.mapapplication.ui.Theme.AppTextStyles
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Header measurements from the Login spec (390 x 844 dp reference frame).
@@ -58,7 +76,7 @@ import com.example.mapapplication.ui.Theme.AppTextStyles
 private object AuthHeaderSpec {
     val LogoTop = 90.dp
     val LogoWidth = 250.dp
-    val LogoHeight = LogoWidth * (390f / 1012f) // ~96, keeps the PNG's ratio
+    // Logo height follows the PNG's ratio (~96 at 250 wide), see AuthBranding.Logo
     val LogoToTagline = 14.dp                   // 200 - (90 + 96)
     val TaglineHeight = 30.dp
     val TaglineToFeatures = 42.dp               // 272 - (200 + 30)
@@ -73,18 +91,24 @@ private object AuthHeaderSpec {
     val TileToLabel = 9.dp
 
     val SheetTopRadius = 38.dp
+
+    // Compact header while the keyboard is open (not in the spec): only a smaller logo,
+    // so the sheet keeps room for the input and its button above the keyboard.
+    val CompactLogoWidth = 140.dp
+    val CompactLogoTop = 14.dp
+    val CompactBottom = 22.dp
 }
 
 /** Branding assets of the auth screens (logo, tagline, feature icons), in one place. */
 private object AuthBranding {
-    /** White logo, 1012x390 PNG, shown 250 wide. Only for use on Brand Orange. */
+    /** White logo, 1012x390 PNG, shown 250 wide (smaller in the compact header). Only for use on Brand Orange. */
     @Composable
-    fun Logo() {
+    fun Logo(width: Dp = AuthHeaderSpec.LogoWidth) {
         Image(
             painter = painterResource(R.drawable.ic_logo_rvay),
             contentDescription = "Rvay",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(AuthHeaderSpec.LogoWidth, AuthHeaderSpec.LogoHeight)
+            modifier = Modifier.size(width, width * (390f / 1012f))
         )
     }
 
@@ -102,6 +126,10 @@ private data class Feature(val iconRes: Int, val label: String)
 /**
  * Orange header + white rounded sheet, shared by Login and OTP.
  * Handles status bar, navigation bar and keyboard insets.
+ *
+ * While the keyboard is open the header shrinks to a small logo (no tagline or feature
+ * tiles), like Swiggy/Zomato, so the inputs stay visible above the keyboard. Mark the
+ * input + button with [keepAboveKeyboard] so the sheet also scrolls them into view.
  *
  * [headerHeightFraction]: minimum share of the screen height for the orange header
  * (0.4f = 40%). It is not applied while the keyboard is open, so the sheet keeps
@@ -129,7 +157,12 @@ fun AuthScaffold(
                 .fillMaxSize()
                 .imePadding()
         ) {
-            AuthHeader(showFeatures = showFeatures, onBack = onBack, minHeight = headerMinHeight)
+            AuthHeader(
+                showFeatures = showFeatures,
+                onBack = onBack,
+                minHeight = headerMinHeight,
+                compact = imeVisible
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -149,11 +182,19 @@ fun AuthScaffold(
 }
 
 @Composable
-private fun AuthHeader(showFeatures: Boolean, onBack: (() -> Unit)?, minHeight: Dp?) {
+private fun AuthHeader(showFeatures: Boolean, onBack: (() -> Unit)?, minHeight: Dp?, compact: Boolean) {
     // The spec measures the logo from the top of the screen (status bar included),
     // so subtract the real status bar height, but keep a small gap below it.
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val logoTopGap = maxOf(AuthHeaderSpec.LogoTop - statusBarTop, 16.dp)
+    val logoTopGap by animateDpAsState(
+        targetValue = if (compact) AuthHeaderSpec.CompactLogoTop
+        else maxOf(AuthHeaderSpec.LogoTop - statusBarTop, 16.dp),
+        label = "logoTopGap"
+    )
+    val logoWidth by animateDpAsState(
+        targetValue = if (compact) AuthHeaderSpec.CompactLogoWidth else AuthHeaderSpec.LogoWidth,
+        label = "logoWidth"
+    )
 
     Box(
         modifier = Modifier
@@ -183,27 +224,63 @@ private fun AuthHeader(showFeatures: Boolean, onBack: (() -> Unit)?, minHeight: 
                 .padding(top = logoTopGap),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            AuthBranding.Logo()
-            Spacer(Modifier.height(AuthHeaderSpec.LogoToTagline))
-            TaglinePill(AuthBranding.TAGLINE)
+            AuthBranding.Logo(width = logoWidth)
 
-            if (showFeatures) {
-                Spacer(Modifier.height(AuthHeaderSpec.TaglineToFeatures))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AuthHeaderSpec.FeatureSideMargin),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    AuthBranding.features.forEach { FeatureTile(it) }
+            // Tagline and feature tiles fold away while the keyboard is open
+            AnimatedVisibility(
+                visible = !compact,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(AuthHeaderSpec.LogoToTagline))
+                    TaglinePill(AuthBranding.TAGLINE)
+
+                    if (showFeatures) {
+                        Spacer(Modifier.height(AuthHeaderSpec.TaglineToFeatures))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AuthHeaderSpec.FeatureSideMargin),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            AuthBranding.features.forEach { FeatureTile(it) }
+                        }
+                        Spacer(Modifier.height(AuthHeaderSpec.FeaturesToSheet))
+                    } else {
+                        Spacer(Modifier.height(AuthHeaderSpec.NoFeaturesBottom))
+                    }
                 }
-                Spacer(Modifier.height(AuthHeaderSpec.FeaturesToSheet))
-            } else {
-                Spacer(Modifier.height(AuthHeaderSpec.NoFeaturesBottom))
             }
+            if (compact) Spacer(Modifier.height(AuthHeaderSpec.CompactBottom))
         }
     }
 }
+
+/**
+ * Scrolls this element (e.g. the phone field + "Get OTP", or the OTP boxes + "Verify OTP")
+ * into view inside its scrollable sheet whenever the keyboard opens or changes height,
+ * so the user always sees what they type. Waits for the keyboard animation to settle first.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.keepAboveKeyboard(): Modifier = composed {
+    val requester = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    LaunchedEffect(requester, ime, density) {
+        snapshotFlow { ime.getBottom(density) }
+            .collectLatest { imeBottom ->
+                if (imeBottom > 0) {
+                    delay(KeyboardSettleMillis)
+                    requester.bringIntoView()
+                }
+            }
+    }
+    bringIntoViewRequester(requester)
+}
+
+/** The keyboard height animates; scroll only once it has stopped changing for this long. */
+private const val KeyboardSettleMillis = 120L
 
 /** Black pill, same width as the logo; text spans ~200 dp (see AppTextStyles.Tagline). */
 @Composable

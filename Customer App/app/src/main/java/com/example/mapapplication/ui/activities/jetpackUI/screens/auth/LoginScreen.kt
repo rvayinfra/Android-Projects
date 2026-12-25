@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -76,6 +78,7 @@ fun LoginRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(
     mobileNumber: String,
@@ -90,6 +93,8 @@ fun LoginScreen(
     // navigation bar, so only the remainder is added here.
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val termsBottomPadding = maxOf(36.dp - navBarBottom, 12.dp)
+    // With the keyboard open the terms scroll with the form instead of taking fixed room
+    val imeVisible = WindowInsets.isImeVisible
 
     AuthScaffold(showFeatures = true) {
         // Sheet padding: 28 top, 20 left and right.
@@ -105,19 +110,22 @@ fun LoginScreen(
             Text(text = "Enter your mobile number to get an OTP.", style = AppTextStyles.Subtitle)
             Spacer(Modifier.height(20.dp))
 
-            PhoneNumberField(
-                value = mobileNumber,
-                onValueChange = onMobileNumberChange,
-                isError = mobileErrorVisible
-            )
-            FieldError(
-                text = mobileErrorMessage ?: stringResource(R.string.error_phone),
-                visible = mobileErrorVisible,
-                modifier = Modifier.padding(start = 20.dp, top = 4.dp)
-            )
-            Spacer(Modifier.height(16.dp))
+            // Number, error and "Get OTP" are kept in view above the keyboard
+            Column(modifier = Modifier.keepAboveKeyboard()) {
+                PhoneNumberField(
+                    value = mobileNumber,
+                    onValueChange = onMobileNumberChange,
+                    isError = mobileErrorVisible
+                )
+                FieldError(
+                    text = mobileErrorMessage ?: stringResource(R.string.error_phone),
+                    visible = mobileErrorVisible,
+                    modifier = Modifier.padding(start = 20.dp, top = 4.dp)
+                )
+                Spacer(Modifier.height(16.dp))
 
-            BrandButton(text = "Get OTP", onClick = onLoginClick, loading = loading)
+                BrandButton(text = "Get OTP", onClick = onLoginClick, loading = loading)
+            }
 
             // Not in the design: kept so SignUp stays reachable (was "Create Account").
             // Styled with the spec's body font so it doesn't stand out.
@@ -135,14 +143,20 @@ fun LoginScreen(
                 )
             }
             Spacer(Modifier.height(24.dp))
+
+            if (imeVisible) {
+                TermsFooter(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
+            }
         }
 
         // Pinned to the bottom of the sheet; 24 left and right.
-        TermsFooter(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = termsBottomPadding)
-        )
+        if (!imeVisible) {
+            TermsFooter(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 24.dp, bottom = termsBottomPadding)
+            )
+        }
     }
 }
 

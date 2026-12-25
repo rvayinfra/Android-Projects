@@ -19,6 +19,7 @@ import com.example.mapapplication.ui.activities.jetpackUI.screens.auth.LoginRout
 import com.example.mapapplication.ui.activities.jetpackUI.screens.auth.OtpRoute
 import com.example.mapapplication.ui.activities.jetpackUI.screens.auth.SignUpRoute
 import com.example.mapapplication.ui.activities.jetpackUI.screens.auth.SplashRoute
+import com.example.mapapplication.ui.activities.jetpackUI.screens.home.AccountRoute
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.HomeRoute
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.MapSessionEffect
 import com.example.mapapplication.ui.activities.jetpackUI.screens.home.OrdersRoute
@@ -28,6 +29,7 @@ import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.Res
 import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.isRestaurantScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.openRestaurant
 import com.example.mapapplication.ui.activities.jetpackUI.screens.restaurant.restaurantGraph
+import com.example.mapapplication.utility.SharedPrefManager
 import com.example.mapapplication.utility.findActivity
 
 /** Routes of the single-activity graph. The restaurant flow's routes are in RestaurantRoutes. */
@@ -40,16 +42,19 @@ object AppRoutes {
     const val OTP = "otp?$OTP_ARG_MOBILE={$OTP_ARG_MOBILE}"
     fun otp(mobileNumber: String) = "otp?$OTP_ARG_MOBILE=$mobileNumber"
 
-    // Former MapActivity. Names kept: HomeWithDrawer navigates to "orders".
+    // Former MapActivity. Names kept.
     const val HOME = "home_root"
     const val ORDERS = "orders"
+
+    /** Opened from the map's profile button. */
+    const val ACCOUNT = "account"
 
     /** Shown over Home after a successful payment; its data is handed over under [ARG_PAYMENT]. */
     const val PAYMENT_CONFIRMED = "payment_confirmed"
     const val ARG_PAYMENT = "PAYMENT_CONFIRMATION"
 
-    /** Screens of the former MapActivity; while one is shown, Home is in the back stack. */
-    val mapScreens = setOf(HOME, ORDERS)
+    /** Home and the screens opened over it; while one is shown, the map session keeps running. */
+    val mapScreens = setOf(HOME, ACCOUNT, ORDERS)
 }
 
 /**
@@ -63,10 +68,14 @@ fun AppNavGraph(
     navController: NavHostController = rememberNavController(),
 ) {
     val currentEntry = navController.currentBackStackEntryAsState().value
-    val onMapScreens = currentEntry?.destination?.route in AppRoutes.mapScreens
+    val currentRoute = currentEntry?.destination?.route
+    val onMapScreens = currentRoute in AppRoutes.mapScreens
     val onRestaurantScreens = isRestaurantScreen(currentEntry)
 
-    SystemBarsForRoute(defaultBars = onMapScreens || onRestaurantScreens)
+    // Account has an amber header on a white page, so it uses dark bar icons like the auth screens
+    SystemBarsForRoute(
+        defaultBars = (onMapScreens && currentRoute != AppRoutes.ACCOUNT) || onRestaurantScreens
+    )
 
     // The old MapActivity onResume/onPause work (ETA receiver, map session) while a map screen is shown.
     if (onMapScreens) MapSessionEffect()
@@ -125,8 +134,23 @@ fun AppNavGraph(
 
         composable(AppRoutes.HOME) {
             HomeRoute(
-                navController = navController,
-                onRestaurantClick = { restaurant -> navController.openRestaurant(restaurant) }
+                onRestaurantClick = { restaurant -> navController.openRestaurant(restaurant) },
+                onProfileClick = { navController.navigate(AppRoutes.ACCOUNT) { launchSingleTop = true } }
+            )
+        }
+
+        composable(AppRoutes.ACCOUNT) {
+            AccountRoute(
+                onBack = { navController.popBackStack() },
+                onMyOrders = { navController.navigate(AppRoutes.ORDERS) { launchSingleTop = true } },
+                // Forget the session and start again at Login, with nothing to go Back to
+                onLogOut = {
+                    SharedPrefManager.clearAllPreferences()
+                    navController.navigate(AppRoutes.LOGIN) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 

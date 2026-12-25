@@ -46,11 +46,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -76,6 +78,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -323,7 +326,6 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
     val dataList by viewModel.dataList
     val activeSessions by viewModel.activeSessions
     val nextSession by viewModel.nextSession
-    val sessionTimings by viewModel.sessionTimings
 
     // Veg / Non-veg toggles: one on → only that type; both or neither → everything
     var vegOnly by rememberSaveable { mutableStateOf(false) }
@@ -371,8 +373,7 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
     val density = LocalDensity.current
     var bottomOverlayHeight by remember { mutableStateOf(140.dp) }
 
-    // Lazy list layout: [banner] [empty message] then, per category, header + items
-    val showBanner = activeSessions.isNotEmpty()
+    // Lazy list layout: [empty message] then, per category, header + items
     val emptyMessage: String? = when {
         dataList.isEmpty() -> {
             val next = nextSession
@@ -388,8 +389,8 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
         }
         else -> null
     }
-    val categoryHeaderIndex = remember(visibleCategories, collapsed.toMap(), showBanner, emptyMessage) {
-        var index = (if (showBanner) 1 else 0) + (if (emptyMessage != null) 1 else 0)
+    val categoryHeaderIndex = remember(visibleCategories, collapsed.toMap(), emptyMessage) {
+        var index = if (emptyMessage != null) 1 else 0
         visibleCategories.mapIndexed { catIndex, category ->
             val headerIndex = index
             index += 1 + if (collapsed[catIndex] == true) 0 else category.itemList.orEmpty().size
@@ -422,23 +423,6 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
                 // navigation bar) so the last item's ADD is never underneath them
                 contentPadding = PaddingValues(bottom = bottomOverlayHeight + 12.dp)
             ) {
-                if (showBanner) {
-                    item(key = "banner") {
-                        val label = activeSessions.joinToString(" & ") { it.toSessionLabel() }
-                        val closesAt = sessionTimings
-                            .filter { it.session in activeSessions }
-                            .mapNotNull { it.close }
-                            .maxOrNull()
-                        Text(
-                            text = "Serving $label menu" + (closesAt?.let { " · till $it" } ?: ""),
-                            color = VegGreen,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = 16.dp, end = 20.dp, top = 4.dp)
-                        )
-                    }
-                }
-
                 if (emptyMessage != null) {
                     item(key = "empty") {
                         Text(
@@ -459,7 +443,8 @@ private fun MenuContent(viewModel: RestaurantViewModel, navController: NavContro
                         CategoryHeader(
                             name = category.name.orEmpty(),
                             expanded = !isCollapsed,
-                            onToggle = { collapsed[catIndex] = !isCollapsed }
+                            onToggle = { collapsed[catIndex] = !isCollapsed },
+                            topPadding = if (catIndex == 0 && emptyMessage == null) 6.dp else 14.dp
                         )
                     }
 
@@ -617,7 +602,7 @@ private fun FoodTypeFilters(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         FoodTypeToggle("VEG", "Veg", VegGreen, vegOnly, onVegChange)
@@ -646,30 +631,40 @@ private fun FoodTypeToggle(
             text = label,
             style = AppTextStyles.MenuToggleLabel
         )
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.scale(0.75f),
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = color,
-                checkedBorderColor = color,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFDADADA),
-                uncheckedBorderColor = Color(0xFFDADADA)
+        // No 48 dp minimum touch height: the scaled switch would leave empty space under
+        // the row. The whole label + switch row is clickable, so it is still easy to tap.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.scale(0.75f),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = color,
+                    checkedBorderColor = color,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = Color(0xFFDADADA),
+                    uncheckedBorderColor = Color(0xFFDADADA)
+                )
             )
-        )
+        }
     }
 }
 
 @Composable
-private fun CategoryHeader(name: String, expanded: Boolean, onToggle: () -> Unit) {
+private fun CategoryHeader(
+    name: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    /** Less for the first category, which sits right under the Veg / Non-veg row. */
+    topPadding: Dp = 14.dp
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(AppColors.Background)
             .clickable(onClick = onToggle)
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 16.dp, top = topPadding, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -848,13 +843,15 @@ private fun MenuJumpButton(categories: List<CategoriesItem>, onCategorySelected:
 internal fun CartBar(itemCount: Int, itemTotal: Double, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        // Fully rounded pill, like the Login "Get OTP" button
+        shape = RoundedCornerShape(percent = 50),
         color = Color.Black,
         shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            // Wider at the sides so the text clears the rounded ends
+            modifier = Modifier.padding(start = 24.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {

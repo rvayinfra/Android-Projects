@@ -30,7 +30,7 @@ private val SheetCornerOverlap = 28.dp
 fun MapHomeScreen(
     viewModel: HomeViewModel1,
     onRestaurantClick: (RecyclerData) -> Unit,
-    onMenuClick: () -> Unit
+    onProfileClick: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDialog by remember { mutableStateOf(false) }
@@ -63,7 +63,7 @@ fun MapHomeScreen(
 
             TopBar(
                 isOrderActive = state.isOrderActive,
-                onMenuClick = onMenuClick,
+                onProfileClick = onProfileClick,
                 onPlaceSelected = { viewModel.onDestinationSelected(it) },
                 onDestinationCleared = viewModel::onDestinationCleared,
                 modifier = Modifier

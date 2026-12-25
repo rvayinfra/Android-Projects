@@ -13,9 +13,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import androidx.navigation.NavHostController
-import com.example.mapapplication.components.HomeWithDrawer
 import com.example.mapapplication.model.childitems.RecyclerData
+import com.example.mapapplication.ui.activities.jetpackUI.screens.AccountScreen
+import com.example.mapapplication.ui.activities.jetpackUI.screens.MapHomeScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.OrdersScreen
 import com.example.mapapplication.ui.activities.jetpackUI.screens.auth.rememberAppViewModelFactory
 import com.example.mapapplication.utility.findActivity
@@ -23,7 +23,7 @@ import com.example.mapapplication.viewmodel.HomeViewModel1
 import com.example.mapapplication.viewmodel.OrdersViewModel1
 
 /*
- * Home (map + drawer) and Orders, moved from the old MapActivity.
+ * Home (map), Account and Orders. Home and Orders moved from the old MapActivity.
  *
  * The ViewModels stay scoped to the activity, exactly as MapActivity created them
  * with ViewModelProvider(this, ...). The map screens are wrapped in a plain
@@ -37,16 +37,23 @@ private fun hostActivity(): ComponentActivity = LocalContext.current.findActivit
 fun homeViewModel(): HomeViewModel1 =
     viewModel(viewModelStoreOwner = hostActivity(), factory = rememberAppViewModelFactory())
 
+/** The map's profile button opens the Account screen (it replaced the old navigation drawer). */
 @Composable
-fun HomeRoute(navController: NavHostController, onRestaurantClick: (RecyclerData) -> Unit) {
+fun HomeRoute(onRestaurantClick: (RecyclerData) -> Unit, onProfileClick: () -> Unit) {
     val viewModel = homeViewModel()
     MaterialTheme {
-        HomeWithDrawer(
+        MapHomeScreen(
             viewModel = viewModel,
-            navController = navController,
-            onRestaurantClick = onRestaurantClick
+            onRestaurantClick = onRestaurantClick,
+            onProfileClick = onProfileClick
         )
     }
+}
+
+/** Account screen opened from the map's profile button. */
+@Composable
+fun AccountRoute(onBack: () -> Unit, onMyOrders: () -> Unit, onLogOut: () -> Unit) {
+    AccountScreen(onBack = onBack, onMyOrders = onMyOrders, onLogOut = onLogOut)
 }
 
 @Composable

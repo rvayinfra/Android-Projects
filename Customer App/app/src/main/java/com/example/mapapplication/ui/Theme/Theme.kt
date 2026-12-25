@@ -27,6 +27,7 @@ object AppColors {
     val RowDivider = Color(0xFFF0EBDD)       // Payment Confirmation spec: line between card rows
     /** Success badge shadow: rgba(200,120,0,0.35). */
     val BadgeShadow = Color(0x59C87800)
+    val DashedDivider = Color(0xFFD9D9D9)    // Account spec: dashed line between menu rows
 
     // ---- New design (pre-spec values, still used by other screens) ----
     val OnBrand = Color(0xFF111111)          // text/icons on orange

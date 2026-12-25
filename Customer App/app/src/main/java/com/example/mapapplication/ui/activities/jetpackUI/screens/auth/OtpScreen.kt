@@ -245,15 +245,18 @@ fun OtpScreen(
             }
             Spacer(Modifier.height(28.dp))
 
-            OtpInputRow(otpDigits = otpDigits, onOtpDigitsChange = onOtpDigitsChange)
+            // OTP boxes and "Verify OTP" are kept in view above the keyboard
+            Column(modifier = Modifier.keepAboveKeyboard()) {
+                OtpInputRow(otpDigits = otpDigits, onOtpDigitsChange = onOtpDigitsChange)
 
-            Spacer(Modifier.height(28.dp))
-            BrandButton(
-                // After the token is fetched, the old screen's button re-ran the permission check.
-                text = if (verified) "Continue" else "Verify OTP",
-                onClick = onVerifyClick,
-                loading = loading
-            )
+                Spacer(Modifier.height(28.dp))
+                BrandButton(
+                    // After the token is fetched, the old screen's button re-ran the permission check.
+                    text = if (verified) "Continue" else "Verify OTP",
+                    onClick = onVerifyClick,
+                    loading = loading
+                )
+            }
 
             Spacer(Modifier.height(28.dp))
             Text(

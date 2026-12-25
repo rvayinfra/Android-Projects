@@ -9,7 +9,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,7 +39,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Height of the menu / profile circles and the search pill. */
+/** Height of the profile circle and the search pill. */
 private val BarItemSize = 48.dp
 
 /** "Enter your Destination" placeholder and typed text in the search pill. */
@@ -51,7 +50,7 @@ private val SearchTextStyle = TextStyle(
     color = AppColors.PlaceholderGrey
 )
 
-/** White circle with a soft shadow over the map (menu, profile, collapsed search). */
+/** White circle with a soft shadow over the map (profile button). */
 @Composable
 private fun CircleBarButton(
     onClick: () -> Unit,
@@ -79,12 +78,12 @@ private fun CircleBarButton(
 @Composable
 fun TopBar(
     modifier: Modifier = Modifier,
-    onMenuClick: () -> Unit,
     onPlaceSelected: (LatLng) -> Unit,
     isOrderActive: Boolean,
     /** The destination text was erased completely (backspace or the clear button). */
     onDestinationCleared: () -> Unit = {},
-    onProfileClick: () -> Unit = {} // TODO: no profile screen in the customer app yet
+    /** Profile button (top right): opens the Account screen. */
+    onProfileClick: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -125,15 +124,6 @@ fun TopBar(
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
-            // MENU BUTTON
-            CircleBarButton(
-                onClick = onMenuClick,
-                imageVector = Icons.Rounded.Menu,
-                contentDescription = "Menu"
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
 
             // SEARCH UI
             // The full search pill stays visible after a destination is picked
@@ -296,13 +286,13 @@ fun TopBar(
 
             } else {
 
-                // Active order: no destination search, keep menu/profile at the edges
+                // Active order: no destination search, keep the profile button at the right edge
                 Spacer(modifier = Modifier.weight(1f))
             }
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // PROFILE BUTTON
+            // PROFILE BUTTON: opens the Account screen
             CircleBarButton(
                 onClick = onProfileClick,
                 imageVector = Icons.Outlined.Person,
