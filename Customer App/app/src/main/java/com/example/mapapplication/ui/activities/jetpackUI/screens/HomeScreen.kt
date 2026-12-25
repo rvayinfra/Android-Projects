@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +32,10 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.RestaurantMenu
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -200,65 +206,114 @@ private fun MenuHeader(name: String, restaurant: RecyclerData?, onBack: () -> Un
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.padding(10.dp),
+                modifier = Modifier
+                    // Row as tall as the text column (min 72dp), so the photo can fill it
+                    .height(IntrinsicSize.Min)
+                    .padding(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FoodImage(bitmap = restaurant?.image, size = 72.dp)
+                // Square photo, full card height minus the 5dp padding
+                FoodImage(
+                    bitmap = restaurant?.image,
+                    size = 72.dp,
+                    modifier = Modifier.fillMaxHeight().aspectRatio(1f)
+                )
 
                 Spacer(Modifier.width(12.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = name.toTitleCase(),
-                        style = AppTextStyles.MenuRestaurantName,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    // Addresses keep their own casing (road names, "MG Road"...)
-                    val subtitle = restaurant?.description?.takeIf { it.isNotBlank() }?.toSentenceCase()
-                        ?: restaurant?.address?.takeIf { it.isNotBlank() }
-                    if (subtitle != null) {
+                // Same as the restaurant card: name at the photo's top edge, distance & ETA
+                // at its bottom edge. Name and bottom line get equal-height slots, so the
+                // rating sits exactly in the middle. No extra bottom padding: it would
+                // shift the middle (and the star) up from the photo's centre.
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.TopStart
+                    ) {
                         Text(
-                            text = subtitle,
-                            style = AppTextStyles.MenuCuisine,
+                            text = name.toTitleCase(),
+                            style = HeaderNameStyle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    Spacer(Modifier.height(4.dp))
-
+                    // Line 2: rating
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = null,
-                            tint = AppColors.TextPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
+                        MetaIcon(Icons.Filled.Star)
                         Text(
-                            text = buildAnnotatedString {
-                                // TODO: no rating in the business API yet; same placeholder as the map list
-                                withStyle(AppTextStyles.MenuMetaValue) { append("4.2") }
-                                if (restaurant != null) {
-                                    append("  •  ")
-                                    append(restaurant.distanceInMeters.toDistanceText())
-                                }
-                                restaurant?.estimatedTime.etaOrNull()?.let { eta ->
-                                    append("  •  ETA ")
-                                    withStyle(AppTextStyles.MenuMetaValue) { append(eta) }
-                                }
-                            },
-                            // Distance, "ETA" and separators grey; rating and ETA value black (spans)
-                            style = AppTextStyles.MenuMetaLabel,
+                            // TODO: no rating in the business API yet; same placeholder as the map list
+                            text = "4.2",
+                            style = AppTextStyles.MenuRating,
                             maxLines = 1
                         )
+                    }
+
+                    // Line 3: distance • ETA
+                    val distance = restaurant?.distanceInMeters?.toDistanceText()
+                    val eta = restaurant?.estimatedTime.etaOrNull()
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.BottomStart
+                    ) {
+                        if (distance != null || eta != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (distance != null) {
+                                MetaIcon(Icons.Outlined.LocationOn)
+                                Text(
+                                    text = distance,
+                                    style = AppTextStyles.MenuMetaLabel,
+                                    maxLines = 1
+                                )
+                            }
+                            if (eta != null) {
+                                if (distance != null) Spacer(Modifier.width(12.dp))
+                                MetaIcon(Icons.Outlined.Schedule)
+                                Text(
+                                    text = buildAnnotatedString {
+                                        append("ETA ")
+                                        withStyle(AppTextStyles.MenuMetaValue) { append(eta) }
+                                    },
+                                    // "ETA" grey; value black (span)
+                                    style = AppTextStyles.MenuMetaLabel,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Header restaurant name with Poppins' extra space above the letters trimmed, so the
+ * name's top sits level with the photo's top edge (as on the restaurant card).
+ */
+private val HeaderNameStyle = AppTextStyles.MenuRestaurantName.copy(
+    lineHeight = 22.sp,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.Both
+    )
+)
+
+/** Icon before a header meta value (star, location pin, clock), as on the restaurant card. */
+@Composable
+private fun MetaIcon(icon: ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = AppColors.TextPrimary,
+        modifier = Modifier.size(16.dp)
+    )
+    Spacer(Modifier.width(4.dp))
 }
 
 // ---------------------------------------------------------------- menu
@@ -586,7 +641,7 @@ private fun FoodTypeToggle(
         verticalAlignment = Alignment.CenterVertically
     ) {
         FoodTypeIcon(menuType)
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = label,
             style = AppTextStyles.MenuToggleLabel
@@ -695,7 +750,6 @@ private fun MenuItemRow(
                 }
 
                 if (!item.description.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = item.description.toSentenceCase(),
                         fontFamily = AppFonts.NotoSans, // spec: Noto Sans for descriptive text
@@ -704,7 +758,6 @@ private fun MenuItemRow(
                         lineHeight = 16.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 23.dp)
                     )
                 }
 

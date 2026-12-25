@@ -70,7 +70,7 @@ private val NameStyle = AppTextStyles.RestaurantName.copy(
     )
 )
 
-/** Restaurant card: photo · name · rating & distance · ETA · chevron. */
+/** Restaurant card: photo · name · rating · distance & ETA · chevron. */
 @Composable
 fun RestaurantItem(
     item: RecyclerData,
@@ -110,9 +110,9 @@ fun RestaurantItem(
             Spacer(Modifier.width(14.dp))
 
             // Same height as the photo: name lines up with the photo's top edge,
-            // ETA with its bottom edge. The name and ETA each get an equal-height
-            // slot, so the rating/distance row sits exactly in the middle even
-            // though the name line is taller than the ETA line.
+            // distance & ETA with its bottom edge. The name and the distance & ETA row
+            // each get an equal-height slot, so the rating sits exactly in the middle
+            // even though the name line is taller than the bottom line.
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -134,21 +134,18 @@ fun RestaurantItem(
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // TODO: no rating in the business API yet; same placeholder as before
-                    MetaText(Icons.Filled.Star, "4.2")
-                    Text(
-                        text = "  ·  ",
-                        style = AppTextStyles.RestaurantMeta
-                    )
-                    MetaText(Icons.Outlined.LocationOn, item.distanceInMeters.toDistanceText())
-                }
+                // TODO: no rating in the business API yet; same placeholder as before
+                MetaText(Icons.Filled.Star, "4.2")
 
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.BottomStart
                 ) {
-                    MetaText(Icons.Outlined.Schedule, item.etaLabel())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MetaText(Icons.Outlined.LocationOn, item.distanceInMeters.toDistanceText())
+                        Spacer(Modifier.width(12.dp))
+                        MetaText(Icons.Outlined.Schedule, item.etaLabel())
+                    }
                 }
             }
 
@@ -208,7 +205,8 @@ private fun MetaText(icon: ImageVector, text: String) {
         Text(
             text = text,
             style = AppTextStyles.RestaurantMeta,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

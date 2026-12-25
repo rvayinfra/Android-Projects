@@ -685,7 +685,7 @@ class HomeViewModel1(
                     id = business.id,
                     name = business.name.orEmpty(),
                     imageId = business.images?.firstOrNull()?.id,
-                    description = "30% OFF",
+                    description = null,
                     address = business.address.line1.orEmpty(),
                     image = null, // for now skip image (we'll optimize later)
                     locationPoint = latLng,

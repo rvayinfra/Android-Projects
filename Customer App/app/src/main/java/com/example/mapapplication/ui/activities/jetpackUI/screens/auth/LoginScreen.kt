@@ -153,7 +153,7 @@ fun LoginScreen(
  */
 @Composable
 private fun TermsFooter(modifier: Modifier = Modifier) {
-    val link = SpanStyle(fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)
+    val link = SpanStyle(fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)
     Text(
         text = buildAnnotatedString {
             append("By continuing, you agree to our ")

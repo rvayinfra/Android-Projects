@@ -16,6 +16,7 @@ import com.example.mapapplication.R
  */
 object AppFonts {
     val Poppins = FontFamily(
+        Font(R.font.poppins_regular, FontWeight.Normal),
         Font(R.font.poppins_medium, FontWeight.Medium),
         Font(R.font.poppins_semibold, FontWeight.SemiBold),
         Font(R.font.poppins_bold, FontWeight.Bold),
@@ -32,8 +33,8 @@ object AppTextStyles {
     /** Primary pill button label, e.g. "Get OTP". */
     val ButtonLabel = TextStyle(
         fontFamily = AppFonts.Poppins,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 19.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 17.sp,
         color = AppColors.Black,
     )
 
@@ -61,7 +62,7 @@ object AppTextStyles {
     val ScreenHeading = TextStyle(
         fontFamily = AppFonts.Poppins,
         fontWeight = FontWeight.Medium,
-        fontSize = 28.sp,
+        fontSize = 26.sp,
         lineHeight = 34.sp,
         color = AppColors.Black,
     )
@@ -156,21 +157,21 @@ object AppTextStyles {
     val SheetHeading = TextStyle(
         fontFamily = AppFonts.Poppins,
         fontWeight = FontWeight.Normal,
-        fontSize = 20.sp,
+        fontSize = 16.sp,
         color = AppColors.Black,
     )
     /** Restaurant card title; stays on one line. */
     val RestaurantName = TextStyle(
         fontFamily = AppFonts.Poppins,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         color = AppColors.Black,
     )
     /** Rating, distance and ETA on the restaurant card. */
     val RestaurantMeta = TextStyle(
-        fontFamily = AppFonts.NotoSans,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
         color = AppColors.Black,
     )
     // ---- Order status sheet (Order Status guidelines v2.0, section 9) ----
@@ -256,8 +257,8 @@ object AppTextStyles {
     // ---- Restaurant menu screen (Menu guidelines v1.0, section 5) ----
     val MenuRestaurantName = TextStyle(
         fontFamily = AppFonts.Poppins,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
         color = AppColors.Black,
     )
     /** Cuisine / description line under the restaurant name. */
@@ -267,17 +268,22 @@ object AppTextStyles {
         fontSize = 14.sp,
         color = AppColors.PlaceholderGrey,
     )
-    /** Base of the rating line: distance, "ETA" label and separators (grey). */
-    val MenuMetaLabel = TextStyle(
-        fontFamily = AppFonts.NotoSans,
-        fontWeight = FontWeight.Normal,
+    /** Rating in the menu header (Poppins Medium 16, black). */
+    val MenuRating = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
+        color = AppColors.Black,
+    )
+    /** Distance and "ETA" label in the menu header (Poppins Regular 14, grey); same size as the restaurant card. */
+    val MenuMetaLabel = TextStyle(
+        fontFamily = AppFonts.Poppins,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
         color = AppColors.PlaceholderGrey,
     )
-    /** Rating and ETA values inside the rating line (Poppins SemiBold 16, black). */
+    /** ETA value inside the "ETA 15 min" text: black, same Regular weight. */
     val MenuMetaValue = SpanStyle(
-        fontFamily = AppFonts.Poppins,
-        fontWeight = FontWeight.SemiBold,
         color = AppColors.Black,
     )
     /** "Search dishes in <restaurant>" placeholder. */
@@ -353,15 +359,15 @@ object AppTextStyles {
     /** "Your Order" in the amber header. */
     val CartTitle = TextStyle(
         fontFamily = AppFonts.Poppins,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 22.sp,
         color = AppColors.Black,
     )
     /** "Spice Route Dhaba · ETA 15 min"; colour is set where used (spec gives none). */
     val CartHeaderSubtitle = TextStyle(
         fontFamily = AppFonts.NotoSans,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
     )
     val CartItemName = TextStyle(
         fontFamily = AppFonts.Poppins,
