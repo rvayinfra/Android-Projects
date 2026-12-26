@@ -146,7 +146,7 @@ fun MapSection(
 
         val bitmap = BitmapFactory.decodeResource(
             context.resources,
-            R.drawable.vehicle
+            R.drawable.car
         )
 
         val scaledBitmap = bitmap.scale(70, 70, false)
