@@ -9,7 +9,7 @@ data class MenuItem(
     val ingredients: String?,
     val category: String?,
     val menutype: String?, // VEG/NON_VEG
-    val sessionAvailability: List<String>? = null, // BREAKFAST/LUNCH/DINNER/ALL_DAY
+    val sessionAvailability: List<String>? = null, // session keys, or ALL_DAY
     val isAvailable: Boolean?,
     val isHalfPlateEnabled: Boolean?,
     val halfPlateQuantity: String?,

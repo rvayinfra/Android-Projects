@@ -89,7 +89,7 @@ fun RestaurantAvailabilityCard(
                     true -> uiState.reopenAt
                         ?.let { "Temporarily closed. Reopens automatically on ${RestaurantTimings.displayReopenAt(it)}." }
                         ?: "Temporarily closed until you reopen it."
-                    false -> "Open. Customers can order during operating hours."
+                    false -> "Open. Customers can order during its menu sessions."
                     null -> "Close the restaurant for a while (holiday, maintenance) or reopen it."
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -103,7 +103,7 @@ fun RestaurantAvailabilityCard(
             ) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, tint = Color.Black)
                 Spacer(Modifier.width(8.dp))
-                Text("Edit operating hours & meal sessions", color = Color.Black)
+                Text("Edit menu timings", color = Color.Black)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -145,7 +145,7 @@ fun RestaurantAvailabilityCard(
         AlertDialog(
             onDismissRequest = { showReopenDialog = false },
             title = { Text("Reopen restaurant now?") },
-            text = { Text("Customers will be able to order again during operating hours.") },
+            text = { Text("Customers will be able to order again during its menu sessions.") },
             confirmButton = {
                 TextButton(onClick = {
                     showReopenDialog = false

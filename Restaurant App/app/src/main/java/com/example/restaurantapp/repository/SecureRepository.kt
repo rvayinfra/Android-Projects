@@ -5,14 +5,11 @@ import com.example.adminapp.model.response.MenuItemsUpdateResponse
 import com.example.restaurantapp.model.request.BillingOrderSummaryRequest
 import com.example.restaurantapp.model.request.MenuItemAddRequest
 import com.example.restaurantapp.model.request.MenuItemUpdateRequest
-import com.example.restaurantapp.model.request.OperatingHoursRequest
-import com.example.restaurantapp.model.request.OperatingHoursUpdateRequest
 import com.example.restaurantapp.model.request.SessionTimingSlot
 import com.example.restaurantapp.model.request.SessionTimingsRequest
 import com.example.restaurantapp.model.request.SessionTimingsUpdateRequest
 import com.example.restaurantapp.model.request.TemporaryCloseRequest
 import com.example.restaurantapp.model.request.TemporaryCloseUpdateRequest
-import com.example.restaurantapp.model.request.TimeSlot
 import com.example.restaurantapp.model.response.BusinessSettingsResponse
 import com.example.restaurantapp.model.response.BillingOrderSummaryReportResponse
 import com.example.restaurantapp.model.response.BillingOrderSummaryResponse
@@ -22,6 +19,7 @@ import com.example.restaurantapp.model.response.FetchNewOrdersListResponse
 import com.example.restaurantapp.model.response.ImageUploadResponse
 import com.example.restaurantapp.model.response.MasterDataSyncResponse
 import com.example.restaurantapp.model.response.MenuListResponse
+import com.example.restaurantapp.model.response.MenuTimingsResponse
 import com.example.restaurantapp.model.response.OrderStatusUpdateResponse
 import com.example.restaurantapp.network.SecureApiService
 import okhttp3.MultipartBody
@@ -85,13 +83,6 @@ class SecureRepository @Inject constructor(
         return api.updateMenuItem(businessId, request)
     }
 
-    suspend fun updateOperatingHours(businessId: String, slots: List<TimeSlot>): Response<BusinessSettingsResponse> {
-        return api.updateOperatingHours(
-            businessId,
-            OperatingHoursUpdateRequest(OperatingHoursRequest(slots))
-        )
-    }
-
     /** closed = false reopens immediately (reopenAt is ignored). */
     suspend fun updateTemporarilyClosed(
         businessId: String,
@@ -106,10 +97,18 @@ class SecureRepository @Inject constructor(
         )
     }
 
-    suspend fun updateSessionTimings(businessId: String, timings: List<SessionTimingSlot>): Response<BusinessSettingsResponse> {
+    suspend fun getSessionTimings(businessId: String): Response<MenuTimingsResponse> {
+        return api.getSessionTimings(businessId)
+    }
+
+    suspend fun updateSessionTimings(
+        businessId: String,
+        timings: List<SessionTimingSlot>,
+        weeklyOff: List<String>
+    ): Response<MenuTimingsResponse> {
         return api.updateSessionTimings(
             businessId,
-            SessionTimingsUpdateRequest(SessionTimingsRequest(timings))
+            SessionTimingsUpdateRequest(SessionTimingsRequest(timings, weeklyOff))
         )
     }
 

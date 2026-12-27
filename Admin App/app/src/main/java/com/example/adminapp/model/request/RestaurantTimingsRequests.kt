@@ -2,30 +2,6 @@ package com.example.adminapp.model.request
 
 import com.google.gson.annotations.SerializedName
 
-/** A daily slot in "HH:mm" India time. `close` earlier than `open` means it runs past midnight. */
-data class TimeSlot(
-
-	@field:SerializedName("open")
-	val open: String,
-
-	@field:SerializedName("close")
-	val close: String
-)
-
-// ---- PUT business/operatingHours/{businessId} ----
-
-data class OperatingHoursUpdateRequest(
-
-	@field:SerializedName("OperatingHoursRequest")
-	val operatingHoursRequest: OperatingHoursRequest
-)
-
-data class OperatingHoursRequest(
-
-	@field:SerializedName("operatingHours")
-	val operatingHours: List<TimeSlot>
-)
-
 // ---- PUT business/temporarilyClosed/{businessId} ----
 
 data class TemporaryCloseUpdateRequest(
@@ -54,19 +30,32 @@ data class SessionTimingsUpdateRequest(
 
 data class SessionTimingsRequest(
 
+	/** A fixed session left out keeps its values; a custom session left out is deleted. */
 	@field:SerializedName("sessionTimings")
-	val sessionTimings: List<SessionTimingSlot>
+	val sessionTimings: List<SessionTimingSlot>,
+
+	/** Day names, e.g. ["SUNDAY"]. Null keeps the current days, empty means none. */
+	@field:SerializedName("weeklyOff")
+	val weeklyOff: List<String>? = null
 )
 
+/** Times are "HH:mm" India time. `close` earlier than `open` means it runs past midnight. */
 data class SessionTimingSlot(
 
-	/** BREAKFAST, LUNCH or DINNER. */
+	/** Session key, e.g. BREAKFAST. Null for a new custom session: the server makes the key from [name]. */
 	@field:SerializedName("session")
-	val session: String,
+	val session: String? = null,
+
+	/** Sent for custom sessions only. */
+	@field:SerializedName("name")
+	val name: String? = null,
 
 	@field:SerializedName("open")
 	val open: String,
 
 	@field:SerializedName("close")
-	val close: String
+	val close: String,
+
+	@field:SerializedName("enabled")
+	val enabled: Boolean
 )

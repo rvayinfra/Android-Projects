@@ -76,7 +76,8 @@ import com.example.restaurantapp.ui.state.MenuDetailsUiState
 import com.example.restaurantapp.ui.theme.VeryLightGrey
 import com.example.restaurantapp.ui.theme.appThemeColor
 import com.example.restaurantapp.utils.enums.MenuScreenMode
-import com.example.restaurantapp.utils.enums.MenuSession
+import com.example.restaurantapp.model.data.ALL_DAY_SESSION
+import com.example.restaurantapp.model.data.sessionLabel
 import com.example.restaurantapp.viewmodel.IMenuDetailsViewModel
 import com.example.restaurantapp.viewmodel.MenuHomeViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,6 +117,10 @@ fun MenuDetailsScreen(
 
     LaunchedEffect(menuItemId) {
         //menuItemId?.let { viewModel.loadMenuItemById(it) } // You define this function to fetch item by ID
+    }
+
+    LaunchedEffect(businessId) {
+        viewModel.loadSessions(businessId)
     }
 
     LaunchedEffect(key1 = menuItemId) {
@@ -226,6 +231,17 @@ fun MenuDetailsScreen(
                         mode == MenuScreenMode.ADD -> "Submit"
                         mode == MenuScreenMode.VIEW_EDIT && isEditable -> "Update Menu"
                         else -> null
+                    }
+
+                    // Toasts cut long messages off, so also show the full text here.
+                    uiState.error?.let { error ->
+                        Text(
+                            text = error,
+                            color = Color.Red,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp)
+                        )
                     }
 
                     buttonText?.let {
@@ -512,17 +528,37 @@ fun MenuDetailsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        MenuSession.entries.forEach { session ->
-                            FilterChip(
-                                selected = session in uiState.sessions,
-                                onClick = { viewModel.toggleSession(session) },
-                                label = { Text(session.label) },
-                                enabled = isEditable,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = appThemeColor,
-                                    selectedLabelColor = Color.White
-                                )
+                        SessionChip("All Day", ALL_DAY_SESSION, uiState, isEditable, viewModel::toggleSession)
+                        // Sessions that are off are refused, unless the item was already saved with them.
+                        uiState.restaurantSessions.forEach { session ->
+                            val key = session.key ?: return@forEach
+                            if (session.enabled) {
+                                SessionChip(session.name, key, uiState, isEditable, viewModel::toggleSession)
+                            } else if (key in uiState.savedSessions) {
+                                SessionChip("${session.name} (off)", key, uiState, isEditable, viewModel::toggleSession)
+                            }
+                        }
+                        // Until the sessions are loaded, still show the ones the item has.
+                        if (uiState.restaurantSessions.isEmpty()) {
+                            (uiState.savedSessions - ALL_DAY_SESSION).forEach { key ->
+                                SessionChip(sessionLabel(key), key, uiState, isEditable, viewModel::toggleSession)
+                            }
+                        }
+                    }
+                    if (uiState.isLoadingSessions) {
+                        Text("Loading sessions…", style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
+                    }
+                    uiState.sessionsError?.let { error ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.Red,
+                                modifier = Modifier.weight(1f)
                             )
+                            TextButton(onClick = { viewModel.loadSessions(businessId) }) {
+                                Text("Retry", color = Color.Black)
+                            }
                         }
                     }
                 }
@@ -643,6 +679,27 @@ fun MenuDetailsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SessionChip(
+    label: String,
+    session: String,
+    uiState: MenuDetailsUiState,
+    enabled: Boolean,
+    onToggle: (String) -> Unit
+) {
+    FilterChip(
+        selected = session in uiState.sessions,
+        onClick = { onToggle(session) },
+        label = { Text(label) },
+        enabled = enabled,
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = appThemeColor,
+            selectedLabelColor = Color.White
+        )
+    )
+}
+
 fun bitmapToUri(context: Context, bitmap: Bitmap): Uri {
     val path = MediaStore.Images.Media.insertImage(
         context.contentResolver, bitmap, "TempImage", null
@@ -666,7 +723,9 @@ class PreviewIMenuDetailsViewModel() : IMenuDetailsViewModel{
 
     override fun updateCategory(cat: String) {}
 
-    override fun toggleSession(session: MenuSession) {}
+    override fun loadSessions(businessId: String) {}
+
+    override fun toggleSession(session: String) {}
 
     override fun updateQuantity(quantity: Int) {}
 

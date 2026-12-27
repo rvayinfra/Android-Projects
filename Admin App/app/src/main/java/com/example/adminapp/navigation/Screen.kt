@@ -27,9 +27,9 @@ sealed class Screen(val route: String) {
         fun createRoute(businessId: String?, source: OverviewSource) =
             "overview/$businessId/${source.name}"
     }
-    object MenuHome : Screen("menu_home/{businessId}?readonly={readonly}") {
-        fun createRoute(businessId: String, readonly: Boolean = false): String {
-            return "menu_home/$businessId?readonly=$readonly"
+    object MenuHome : Screen("menu_home/{businessId}?onboarded={onboarded}") {
+        fun createRoute(businessId: String, onboarded: Boolean = false): String {
+            return "menu_home/$businessId?onboarded=$onboarded"
         }
     }
     /*object MenuHome : Screen("menu_home/{businessId}") {

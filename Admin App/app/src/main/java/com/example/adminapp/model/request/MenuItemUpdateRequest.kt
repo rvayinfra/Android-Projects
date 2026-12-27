@@ -54,7 +54,7 @@ data class MenuItemRequest(
 	@field:SerializedName("category")
 	val category: String? = null,
 
-	/** Any of BREAKFAST, LUNCH, DINNER, ALL_DAY. */
+	/** ["ALL_DAY"], or keys of sessions that are turned on. */
 	@field:SerializedName("sessionAvailability")
 	val sessionAvailability: List<String>? = null
 )

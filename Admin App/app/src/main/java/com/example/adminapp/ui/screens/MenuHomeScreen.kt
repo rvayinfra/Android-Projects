@@ -67,7 +67,7 @@ fun MenuHomeScreen(
     navController: NavController,
     viewModel: IMenuHomeViewModel,
     businessId: String,
-    isReadOnly: Boolean
+    isOnboarded: Boolean
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -145,9 +145,8 @@ fun MenuHomeScreen(
             )
         },
         floatingActionButton = {
-           // if (!isReadOnly) {
                 when (state.selectedBottomIndex) {
-                    0 -> if (!isReadOnly) {
+                    0 -> {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             horizontalAlignment = Alignment.End,
@@ -164,20 +163,23 @@ fun MenuHomeScreen(
                                     )
                                 }
                             )
-                            FloatingAddButton(
-                                text = "Approve",
-                                icon = Icons.Default.ArrowOutward,
-                                isEnabled = state.menuItems.isNotEmpty(),
-                                onClick = {
-                                    navController.navigate(
-                                        Screen.MenuQualityCheck.createRoute(
-                                            businessId
+                            // Onboarded restaurants are already approved.
+                            if (!isOnboarded) {
+                                FloatingAddButton(
+                                    text = "Approve",
+                                    icon = Icons.Default.ArrowOutward,
+                                    isEnabled = state.menuItems.isNotEmpty(),
+                                    onClick = {
+                                        navController.navigate(
+                                            Screen.MenuQualityCheck.createRoute(
+                                                businessId
+                                            )
                                         )
-                                    )
-                                },
-                                containerColor = if (state.menuItems.isNotEmpty()) appThemeColor else Color.LightGray,
-                                textColor = if (state.menuItems.isNotEmpty()) Color.Black else Color.DarkGray
-                            )
+                                    },
+                                    containerColor = if (state.menuItems.isNotEmpty()) appThemeColor else Color.LightGray,
+                                    textColor = if (state.menuItems.isNotEmpty()) Color.Black else Color.DarkGray
+                                )
+                            }
                         }
                     }
 
@@ -190,7 +192,6 @@ fun MenuHomeScreen(
                         }
                     )
                 }
-           // }
         }
     ) { padding ->
         Box(

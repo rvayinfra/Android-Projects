@@ -6,14 +6,11 @@ import com.example.adminapp.model.request.ManagersCreateRequest
 import com.example.adminapp.model.request.MenuItemAddRequest
 import com.example.adminapp.model.request.MenuItemUpdateRequest
 import com.example.adminapp.model.request.OnBoardRestaurantRequest
-import com.example.adminapp.model.request.OperatingHoursRequest
-import com.example.adminapp.model.request.OperatingHoursUpdateRequest
 import com.example.adminapp.model.request.SessionTimingSlot
 import com.example.adminapp.model.request.SessionTimingsRequest
 import com.example.adminapp.model.request.SessionTimingsUpdateRequest
 import com.example.adminapp.model.request.TemporaryCloseRequest
 import com.example.adminapp.model.request.TemporaryCloseUpdateRequest
-import com.example.adminapp.model.request.TimeSlot
 import com.example.adminapp.model.response.BusinessSettingsResponse
 import com.example.adminapp.model.response.AdminCreateResponse
 import com.example.adminapp.model.response.AdminListResponse
@@ -29,6 +26,7 @@ import com.example.adminapp.model.response.MasterDataSyncResponse
 import com.example.adminapp.model.response.MenuItemAddResponse
 import com.example.adminapp.model.response.MenuItemsUpdateResponse
 import com.example.adminapp.model.response.MenuListResponse
+import com.example.adminapp.model.response.MenuTimingsResponse
 import com.example.adminapp.model.response.OnBoardRestaurantResponse
 import com.example.adminapp.model.response.SecondLevelApprovalResponse
 import com.example.adminapp.model.response.UploadCertificateListResponse
@@ -101,13 +99,6 @@ class SecureRepository @Inject constructor(
         return api.updateMenuItem(businessId, request)
     }
 
-    suspend fun updateOperatingHours(businessId: String, slots: List<TimeSlot>): Response<BusinessSettingsResponse> {
-        return api.updateOperatingHours(
-            businessId,
-            OperatingHoursUpdateRequest(OperatingHoursRequest(slots))
-        )
-    }
-
     /** closed = false reopens immediately (reopenAt is ignored). */
     suspend fun updateTemporarilyClosed(
         businessId: String,
@@ -122,10 +113,18 @@ class SecureRepository @Inject constructor(
         )
     }
 
-    suspend fun updateSessionTimings(businessId: String, timings: List<SessionTimingSlot>): Response<BusinessSettingsResponse> {
+    suspend fun getSessionTimings(businessId: String): Response<MenuTimingsResponse> {
+        return api.getSessionTimings(businessId)
+    }
+
+    suspend fun updateSessionTimings(
+        businessId: String,
+        timings: List<SessionTimingSlot>,
+        weeklyOff: List<String>
+    ): Response<MenuTimingsResponse> {
         return api.updateSessionTimings(
             businessId,
-            SessionTimingsUpdateRequest(SessionTimingsRequest(timings))
+            SessionTimingsUpdateRequest(SessionTimingsRequest(timings, weeklyOff))
         )
     }
 

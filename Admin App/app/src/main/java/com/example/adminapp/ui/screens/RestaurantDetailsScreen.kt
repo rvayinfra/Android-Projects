@@ -33,9 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,10 +57,6 @@ import com.example.adminapp.ui.theme.VeryLightGrey
 import com.example.adminapp.viewmodel.IRestaurantDetailsViewModelInterface
 import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import com.example.adminapp.components.OperatingHoursEditor
-import com.example.adminapp.model.request.TimeSlot
-import com.example.adminapp.utils.RestaurantTimings
 import java.util.Locale
 
 
@@ -81,8 +74,6 @@ fun RestaurantDetailsScreen(
 
     val context = LocalContext.current
     val imageUri by viewModel.restaurantImageUri.collectAsState()
-    val operatingHours by viewModel.operatingHours.collectAsState()
-    val hoursError = remember(operatingHours) { RestaurantTimings.validateOperatingHours(operatingHours) }
 
     val launcherGallery =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -256,24 +247,7 @@ fun RestaurantDetailsScreen(
                         }
                     }
                 }
-                SectionCard(
-                    title = "Operating Hours",
-                    subtitle = "Daily opening slots (India time). A slot can run past midnight, " +
-                        "e.g. 18:00 – 02:00. Slots must not overlap. You can change these later."
-                ) {
-                    OperatingHoursEditor(
-                        slots = operatingHours,
-                        enabled = true,
-                        onSlotChange = viewModel::updateOperatingSlot,
-                        onAddSlot = viewModel::addOperatingSlot,
-                        onRemoveSlot = viewModel::removeOperatingSlot
-                    )
-                    hoursError?.let {
-                        Text(it, color = Color.Red, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-
-                AnimatedVisibility(visible = isLocationFilled && hoursError == null) {
+                AnimatedVisibility(visible = isLocationFilled) {
                     PrimaryButton(
                         text = "Proceed",
                         onClick = { navController.navigate(Screen.OwnerDetails.route) },
@@ -303,12 +277,6 @@ class PreviewRestaurantDetailsViewModelInterface() : IRestaurantDetailsViewModel
 
     override val restaurantImageUri: MutableStateFlow<Uri?> =
         MutableStateFlow(null)
-
-    override val operatingHours: StateFlow<List<TimeSlot>> =
-        MutableStateFlow(listOf(RestaurantTimings.DEFAULT_OPERATING_SLOT))
-    override fun addOperatingSlot() {}
-    override fun removeOperatingSlot(index: Int) {}
-    override fun updateOperatingSlot(index: Int, slot: TimeSlot) {}
 }
 
 fun getPreviewRestaurantLocation():RestaurantLocationState{

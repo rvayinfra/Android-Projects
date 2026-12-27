@@ -1,5 +1,6 @@
 package com.example.adminapp.viewmodel
 
+import com.example.adminapp.utils.extensions.errorMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.adminapp.model.request.ApprovalData
@@ -68,7 +69,7 @@ class FacilitiesViewModel @Inject constructor(
                     }
                 } else {
                     facilitiesUiState.update {
-                        it.copy(isLoading = false, errorMessage = "Failed: ${response.errorBody()?.string()}")
+                        it.copy(isLoading = false, errorMessage = response.errorMessage("Failed to save facilities"))
                     }
                 }
             } catch (e: Exception) {

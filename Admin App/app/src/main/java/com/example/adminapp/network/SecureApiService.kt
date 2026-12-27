@@ -6,7 +6,6 @@ import com.example.adminapp.model.request.ManagersCreateRequest
 import com.example.adminapp.model.request.MenuItemAddRequest
 import com.example.adminapp.model.request.MenuItemUpdateRequest
 import com.example.adminapp.model.request.OnBoardRestaurantRequest
-import com.example.adminapp.model.request.OperatingHoursUpdateRequest
 import com.example.adminapp.model.request.SessionTimingsUpdateRequest
 import com.example.adminapp.model.request.TemporaryCloseUpdateRequest
 import com.example.adminapp.model.response.BusinessSettingsResponse
@@ -24,6 +23,7 @@ import com.example.adminapp.model.response.MasterDataSyncResponse
 import com.example.adminapp.model.response.MenuItemAddResponse
 import com.example.adminapp.model.response.MenuItemsUpdateResponse
 import com.example.adminapp.model.response.MenuListResponse
+import com.example.adminapp.model.response.MenuTimingsResponse
 import com.example.adminapp.model.response.OnBoardRestaurantResponse
 import com.example.adminapp.model.response.SecondLevelApprovalResponse
 import com.example.adminapp.model.response.UploadCertificateListResponse
@@ -95,23 +95,24 @@ interface SecureApiService {
 
     // ---- Restaurant timings (owner/manager of the restaurant, admin or superuser) ----
 
-    @PUT("business/operatingHours/{businessId}")
-    suspend fun updateOperatingHours(
-        @Path("businessId") businessId: String,
-        @Body request: OperatingHoursUpdateRequest
-    ): Response<BusinessSettingsResponse>
-
     @PUT("business/temporarilyClosed/{businessId}")
     suspend fun updateTemporarilyClosed(
         @Path("businessId") businessId: String,
         @Body request: TemporaryCloseUpdateRequest
     ): Response<BusinessSettingsResponse>
 
+    /** The restaurant's menu sessions and weekly off days. Success code "69". */
+    @GET("business/sessionTimings/{businessId}")
+    suspend fun getSessionTimings(
+        @Path("businessId") businessId: String
+    ): Response<MenuTimingsResponse>
+
+    /** Success code "42"; refused with "43" and the reason. */
     @PUT("business/sessionTimings/{businessId}")
     suspend fun updateSessionTimings(
         @Path("businessId") businessId: String,
         @Body request: SessionTimingsUpdateRequest
-    ): Response<BusinessSettingsResponse>
+    ): Response<MenuTimingsResponse>
 
     /** Also deletes the item's images. Response has the same shape as update. */
     @DELETE("deleteMenuItem/{businessId}")

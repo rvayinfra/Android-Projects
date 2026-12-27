@@ -117,8 +117,9 @@ data class Business(
 
 	// ---- Timings & availability (same fields as BusinessListItem) ----
 
-	@field:SerializedName("operatingHours")
-	val operatingHours: List<OperatingHourSlot?>? = null,
+	/** Day names, e.g. ["SUNDAY"]. */
+	@field:SerializedName("weeklyOff")
+	val weeklyOff: List<String?>? = null,
 
 	@field:SerializedName("temporarilyClosed")
 	val temporarilyClosed: Boolean? = null,

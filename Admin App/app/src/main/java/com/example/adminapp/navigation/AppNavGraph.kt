@@ -159,7 +159,7 @@ fun AppNavGraph(navController: NavHostController) {
                    // homeViewModel = homeViewModel // Optional if needed
                 )
             }
-            // Opening hours + meal sessions: a create-restaurant step, and an edit screen from Profile.
+            // Menu sessions + weekly off: a create-restaurant step, and an edit screen from Profile.
             composable(
                 route = Screen.RestaurantTimings.route,
                 arguments = listOf(
@@ -231,7 +231,7 @@ fun AppNavGraph(navController: NavHostController) {
             route = Screen.MenuHome.route,
             arguments = listOf(
                 navArgument("businessId") { type = NavType.StringType },
-                navArgument("readonly") {
+                navArgument("onboarded") {
                     type = NavType.BoolType
                     defaultValue = false
                 }
@@ -239,8 +239,8 @@ fun AppNavGraph(navController: NavHostController) {
         ) { backStackEntry ->
             val viewModel: MenuHomeViewModel = hiltViewModel()
             val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
-            val isReadOnly = backStackEntry.arguments?.getBoolean("readonly") ?: false
-            MenuHomeScreen(navController, viewModel, businessId, isReadOnly)
+            val isOnboarded = backStackEntry.arguments?.getBoolean("onboarded") ?: false
+            MenuHomeScreen(navController, viewModel, businessId, isOnboarded)
         }
 
         composable(

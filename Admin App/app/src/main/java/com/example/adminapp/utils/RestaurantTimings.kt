@@ -1,8 +1,6 @@
 package com.example.adminapp.utils
 
-import com.example.adminapp.model.request.SessionTimingSlot
-import com.example.adminapp.model.request.TimeSlot
-import com.example.adminapp.utils.enums.MenuSession
+import com.example.adminapp.model.data.RestaurantSession
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -16,27 +14,22 @@ object RestaurantTimings {
 
     val INDIA_TIME_ZONE: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
 
-    /** Starting slot shown when entering operating hours for the first time. */
-    val DEFAULT_OPERATING_SLOT = TimeSlot("08:00", "22:00")
+    /** Limit set by the backend, fixed sessions included. */
+    const val MAX_SESSIONS = 10
 
-    /** What the backend uses when a restaurant has no session timings of its own. */
-    val DEFAULT_SESSION_TIMINGS = listOf(
-        SessionTimingSlot(MenuSession.BREAKFAST.name, "06:00", "11:00"),
-        SessionTimingSlot(MenuSession.LUNCH.name, "11:30", "16:00"),
-        SessionTimingSlot(MenuSession.DINNER.name, "18:30", "23:30"),
+    /** Values accepted in `weeklyOff`. */
+    val WEEK_DAYS = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+
+    /** Starting values for "Add custom session": the gap between the default Late Night and Breakfast. */
+    val NEW_CUSTOM_SESSION = RestaurantSession(
+        key = null, name = "", open = "04:00", close = "06:00", enabled = true, custom = true
     )
 
     fun isValidTime(time: String): Boolean = HH_MM.matches(time)
 
-    /** True when the slot ends on the next day, e.g. 18:00–02:00. */
+    /** True when the session ends on the next day, e.g. 18:00–02:00. */
     fun endsNextDay(open: String, close: String): Boolean =
         isValidTime(open) && isValidTime(close) && minutes(close) < minutes(open)
-
-    /** Adds minutes to "HH:mm", wrapping past midnight. */
-    fun plusMinutes(time: String, add: Int): String {
-        val total = ((minutes(time) + add) % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY
-        return toHhMm(total / 60, total % 60)
-    }
 
     fun toHhMm(hour: Int, minute: Int): String = "%02d:%02d".format(Locale.US, hour, minute)
 
@@ -62,8 +55,8 @@ object RestaurantTimings {
     private fun minutes(time: String): Int =
         time.substring(0, 2).toInt() * 60 + time.substring(3, 5).toInt()
 
-    /** Half-open [start, end) in minutes; an overnight slot ends past 1440. */
-    private fun range(slot: TimeSlot): IntRange {
+    /** Half-open [start, end) in minutes; an overnight session ends past 1440. */
+    private fun range(slot: RestaurantSession): IntRange {
         val start = minutes(slot.open)
         var end = minutes(slot.close)
         if (end <= start) end += MINUTES_PER_DAY
@@ -73,8 +66,8 @@ object RestaurantTimings {
     private fun overlaps(a: IntRange, b: IntRange): Boolean =
         a.first <= b.last && b.first <= a.last
 
-    /** Slots repeat daily, so also compare against the other slot shifted by a day each way. */
-    private fun overlapsDaily(a: TimeSlot, b: TimeSlot): Boolean {
+    /** Sessions repeat daily, so also compare against the other session shifted by a day each way. */
+    private fun overlapsDaily(a: RestaurantSession, b: RestaurantSession): Boolean {
         val ra = range(a)
         val rb = range(b)
         return listOf(0, MINUTES_PER_DAY, -MINUTES_PER_DAY).any { shift ->
@@ -82,39 +75,28 @@ object RestaurantTimings {
         }
     }
 
-    /** Returns an error message, or null if the slots are valid. */
-    fun validateOperatingHours(slots: List<TimeSlot>): String? {
-        if (slots.isEmpty()) return "Add at least one operating slot."
-        slots.forEach { slot ->
-            if (!isValidTime(slot.open) || !isValidTime(slot.close)) {
-                return "Times must be in HH:mm format (got ${slot.open}–${slot.close})."
-            }
-            if (slot.open == slot.close) {
-                return "Slot ${slot.open}–${slot.close} must have different open and close times."
-            }
+    /** Same rules as the backend. Returns an error message, or null if the timings are valid. */
+    fun validateMenuTimings(sessions: List<RestaurantSession>, weeklyOff: Set<String>): String? {
+        if (sessions.size > MAX_SESSIONS) return "A restaurant can have at most $MAX_SESSIONS sessions."
+        sessions.forEach { s ->
+            if (s.name.isBlank()) return "Enter a name for the custom session."
+            if (!isValidTime(s.open) || !isValidTime(s.close)) return "${s.name}: times must be in HH:mm format."
+            if (s.open == s.close) return "${s.name}: open and close times must differ."
         }
-        for (i in slots.indices) for (j in i + 1 until slots.size) {
-            if (overlapsDaily(slots[i], slots[j])) {
-                return "Slots ${slots[i].open}–${slots[i].close} and " +
-                    "${slots[j].open}–${slots[j].close} overlap."
-            }
+        sessions.groupBy { it.name.trim().lowercase(Locale.ROOT) }.values.firstOrNull { it.size > 1 }?.let {
+            return "A session named ${it.first().name.trim()} already exists. Pick another name."
         }
-        return null
-    }
 
-    /** Returns an error message, or null if the session timings are valid. */
-    fun validateSessionTimings(timings: List<SessionTimingSlot>): String? {
-        if (timings.isEmpty()) return "Add at least one session timing."
-        val allowed = setOf(MenuSession.BREAKFAST.name, MenuSession.LUNCH.name, MenuSession.DINNER.name)
-        timings.forEach { t ->
-            if (t.session !in allowed) return "Unknown session \"${t.session}\"."
-            if (!isValidTime(t.open) || !isValidTime(t.close)) {
-                return "${t.session}: times must be in HH:mm format."
+        val on = sessions.filter { it.enabled }
+        if (on.isEmpty()) return "At least one session should be turned on."
+        for (i in on.indices) for (j in i + 1 until on.size) {
+            if (overlapsDaily(on[i], on[j])) {
+                return "${on[i].name} ${on[i].open}–${on[i].close} and " +
+                    "${on[j].name} ${on[j].open}–${on[j].close} overlap."
             }
-            if (t.open == t.close) return "${t.session}: open and close times must differ."
         }
-        val duplicate = timings.groupBy { it.session }.entries.firstOrNull { it.value.size > 1 }
-        if (duplicate != null) return "${duplicate.key} is listed more than once."
+
+        if (weeklyOff.containsAll(WEEK_DAYS)) return "A restaurant cannot be off on all seven days."
         return null
     }
 

@@ -82,9 +82,13 @@ data class CategoriesItem(
 
 data class SessionTiming(
 
-    /** BREAKFAST, LUNCH, DINNER or ALL_DAY. */
+    /** Session key, e.g. BREAKFAST, or the key of a custom session. */
     @field:SerializedName("session")
     val session: String? = null,
+
+    /** Display name, e.g. "Evening Snacks". */
+    @field:SerializedName("name")
+    val name: String? = null,
 
     /** "HH:mm" */
     @field:SerializedName("open")
@@ -92,7 +96,14 @@ data class SessionTiming(
 
     /** "HH:mm" */
     @field:SerializedName("close")
-    val close: String? = null
+    val close: String? = null,
+
+    @field:SerializedName("enabled")
+    val enabled: Boolean? = null,
+
+    /** True for sessions the restaurant added itself. */
+    @field:SerializedName("custom")
+    val custom: Boolean? = null
 )
 
 data class MenuItemList(

@@ -119,7 +119,7 @@ fun AppNavGraph(navController: NavHostController) {
                 }
             }
 
-            // Edit operating hours + meal session timings (opened from Profile).
+            // Edit menu sessions + weekly off (opened from Profile).
             composable(
                 route = Screen.RestaurantTimings.route,
                 arguments = listOf(navArgument("businessId") { type = NavType.StringType })

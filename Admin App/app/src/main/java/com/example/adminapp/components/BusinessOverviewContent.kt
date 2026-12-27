@@ -11,13 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.adminapp.model.data.sessionLabel
+import com.example.adminapp.model.data.toRestaurantSession
 import com.example.adminapp.model.response.Address
 import com.example.adminapp.model.response.ApprovalData
 import com.example.adminapp.model.response.Business
 import com.example.adminapp.model.response.CertificatesItem
 import com.example.adminapp.model.response.OwnerInfo
 import com.example.adminapp.utils.RestaurantTimings
-import com.example.adminapp.utils.enums.MenuSession
 
 @Composable
 fun BusinessOverviewContent(business: Business, modifier: Modifier = Modifier) {
@@ -47,16 +48,15 @@ fun BusinessOverviewContent(business: Business, modifier: Modifier = Modifier) {
             business.reopenAt?.let {
                 InfoRow(label = "Reopens at", value = RestaurantTimings.displayReopenAt(it))
             }
-            InfoRow(
-                label = "Operating Hours",
-                value = business.operatingHours.orEmpty().filterNotNull()
-                    .joinToString(", ") { "${it.open ?: "?"}–${it.close ?: "?"}" }
-                    .ifBlank { "Not set" }
-            )
-            business.sessionTimings.orEmpty().filterNotNull().forEach { t ->
-                val label = MenuSession.entries.firstOrNull { it.name == t.session }?.label ?: t.session.orEmpty()
-                InfoRow(label = label, value = "${t.open ?: "?"}–${t.close ?: "?"}")
+            business.sessionTimings.orEmpty().mapNotNull { it?.toRestaurantSession() }.forEach { s ->
+                InfoRow(label = s.name, value = if (s.enabled) "${s.open}–${s.close}" else "Off")
             }
+            InfoRow(
+                label = "Weekly Off",
+                value = business.weeklyOff.orEmpty().filterNotNull()
+                    .joinToString(", ") { sessionLabel(it) }
+                    .ifBlank { "None" }
+            )
         }
 
         business.address?.let { address ->

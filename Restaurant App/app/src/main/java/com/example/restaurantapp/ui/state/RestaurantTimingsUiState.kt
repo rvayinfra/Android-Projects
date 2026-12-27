@@ -1,22 +1,21 @@
 package com.example.restaurantapp.ui.state
 
-import com.example.restaurantapp.model.request.SessionTimingSlot
-import com.example.restaurantapp.model.request.TimeSlot
-import com.example.restaurantapp.utils.RestaurantTimings
+import com.example.restaurantapp.model.data.RestaurantSession
 
 enum class RestaurantTimingsAction { LOADING, SAVING_TIMINGS, TEMPORARY_CLOSE }
 
 data class RestaurantTimingsUiState(
-    /** Editable form values. */
-    val operatingHours: List<TimeSlot> = listOf(RestaurantTimings.DEFAULT_OPERATING_SLOT),
-    val sessionTimings: List<SessionTimingSlot> = RestaurantTimings.DEFAULT_SESSION_TIMINGS,
+    /** Editable form values, filled from the server. */
+    val sessions: List<RestaurantSession> = emptyList(),
+    /** Day names, e.g. SUNDAY. */
+    val weeklyOff: Set<String> = emptySet(),
 
-    /** Edited since the last successful save (only changed sections are sent). */
-    val operatingHoursChanged: Boolean = false,
-    val sessionTimingsChanged: Boolean = false,
+    /** Edited since the last load or save. */
+    val timingsChanged: Boolean = false,
 
-    /** True once current timings were loaded from the server. */
+    /** True once current timings were loaded. Saving needs this: custom sessions not sent are deleted. */
     val timingsLoaded: Boolean = false,
+    val loadError: String? = null,
 
     /** Closed state from the server or the last close/reopen call; null = not known yet. */
     val isTemporarilyClosed: Boolean? = null,
@@ -27,7 +26,7 @@ data class RestaurantTimingsUiState(
     val successMessage: String? = null,
     val errorMessage: String? = null,
 
-    /** One-shot: timings saved; the screen goes back, then calls consumeSaveCompleted(). */
+    /** One-shot: timings saved; the screen navigates on, then calls consumeSaveCompleted(). */
     val saveCompleted: Boolean = false
 ) {
     val isBusy: Boolean get() = inProgress != null

@@ -1,22 +1,21 @@
 package com.example.adminapp.ui.state
 
-import com.example.adminapp.model.request.SessionTimingSlot
-import com.example.adminapp.model.request.TimeSlot
-import com.example.adminapp.utils.RestaurantTimings
+import com.example.adminapp.model.data.RestaurantSession
 
 enum class RestaurantTimingsAction { LOADING, SAVING_TIMINGS, TEMPORARY_CLOSE }
 
 data class RestaurantTimingsUiState(
-    /** Editable form values. */
-    val operatingHours: List<TimeSlot> = listOf(RestaurantTimings.DEFAULT_OPERATING_SLOT),
-    val sessionTimings: List<SessionTimingSlot> = RestaurantTimings.DEFAULT_SESSION_TIMINGS,
+    /** Editable form values, filled from the server. */
+    val sessions: List<RestaurantSession> = emptyList(),
+    /** Day names, e.g. SUNDAY. */
+    val weeklyOff: Set<String> = emptySet(),
 
-    /** Edited since the last successful save (edit mode only sends changed sections). */
-    val operatingHoursChanged: Boolean = false,
-    val sessionTimingsChanged: Boolean = false,
+    /** Edited since the last load or save. */
+    val timingsChanged: Boolean = false,
 
-    /** True once current timings were loaded from the server (edit mode). */
+    /** True once current timings were loaded. Saving needs this: custom sessions not sent are deleted. */
     val timingsLoaded: Boolean = false,
+    val loadError: String? = null,
 
     /** Closed state from the server or the last close/reopen call; null = not known yet. */
     val isTemporarilyClosed: Boolean? = null,

@@ -63,9 +63,9 @@ data class Business(
 
 	// ---- Timings & availability ----
 
-	/** Null for restaurants created before operating hours existed. */
-	@field:SerializedName("operatingHours")
-	val operatingHours: List<OperatingHourSlot?>? = null,
+	/** Day names, e.g. ["SUNDAY"]. */
+	@field:SerializedName("weeklyOff")
+	val weeklyOff: List<String?>? = null,
 
 	@field:SerializedName("temporarilyClosed")
 	val temporarilyClosed: Boolean? = null,
@@ -78,19 +78,9 @@ data class Business(
 	@field:SerializedName("sessionTimings")
 	val sessionTimings: List<SessionTiming?>? = null,
 
-	/** Server-computed: within operating hours and not temporarily closed. */
+	/** Server-computed: a session is running, not a weekly off day, not temporarily closed. */
 	@field:SerializedName("isOpenNow")
 	val isOpenNow: Boolean? = null
-)
-
-/** One operating-hours slot as returned by getBusiness. */
-data class OperatingHourSlot(
-
-	@field:SerializedName("open")
-	val open: String? = null,
-
-	@field:SerializedName("close")
-	val close: String? = null
 )
 
 data class BusinessResponse(

@@ -1,5 +1,6 @@
 package com.example.adminapp.viewmodel
 
+import com.example.adminapp.utils.extensions.errorMessage
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -92,7 +93,7 @@ class LicenceUploadViewModel @Inject constructor(
                     licenceUiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = "Upload failed: ${response.errorBody()?.string()}"
+                            errorMessage = response.errorMessage("Upload failed")
                         )
                     }
                 }

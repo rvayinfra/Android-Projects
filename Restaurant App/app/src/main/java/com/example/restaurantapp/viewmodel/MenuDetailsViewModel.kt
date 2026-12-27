@@ -1,5 +1,6 @@
 package com.example.restaurantapp.viewmodel
 
+import com.example.restaurantapp.utils.extensions.errorMessage
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -14,7 +15,9 @@ import com.example.restaurantapp.model.request.MenuItemRequest
 import com.example.restaurantapp.model.request.MenuItemUpdateRequest
 import com.example.restaurantapp.repository.SecureRepository
 import com.example.restaurantapp.ui.state.MenuDetailsUiState
-import com.example.restaurantapp.utils.enums.MenuSession
+import com.example.restaurantapp.model.data.ALL_DAY_SESSION
+import com.example.restaurantapp.model.data.toRestaurantSession
+import com.example.restaurantapp.model.response.MenuTimingsResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +30,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
+import java.util.Locale
 import javax.inject.Inject
 import kotlin.collections.firstOrNull
 import kotlin.collections.isNotEmpty
@@ -67,23 +71,46 @@ class MenuDetailsViewModel @Inject constructor(
      * ALL_DAY is exclusive: choosing it clears the specific sessions, and choosing a
      * specific session clears ALL_DAY. Deselecting the last one falls back to ALL_DAY.
      */
-    override fun toggleSession(session: MenuSession) {
+    override fun toggleSession(session: String) {
         _uiState.update { state ->
             val current = state.sessions
             val next = when {
                 session in current -> current - session
-                session == MenuSession.ALL_DAY -> setOf(MenuSession.ALL_DAY)
-                else -> current - MenuSession.ALL_DAY + session
+                session == ALL_DAY_SESSION -> setOf(ALL_DAY_SESSION)
+                else -> current - ALL_DAY_SESSION + session
             }
-            state.copy(sessions = next.ifEmpty { setOf(MenuSession.ALL_DAY) })
+            state.copy(sessions = next.ifEmpty { setOf(ALL_DAY_SESSION) })
+        }
+    }
+
+    override fun loadSessions(businessId: String) {
+        if (_uiState.value.isLoadingSessions) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingSessions = true, sessionsError = null) }
+            try {
+                val timings = repository.getSessionTimings(businessId).body()?.menuTimings
+                if (timings?.code != MenuTimingsResponse.CODE_RETRIEVED) {
+                    throw Exception(timings?.message)
+                }
+                _uiState.update {
+                    it.copy(
+                        restaurantSessions = timings.sessionTimings.orEmpty()
+                            .mapNotNull { s -> s?.toRestaurantSession() },
+                        isLoadingSessions = false
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoadingSessions = false, sessionsError = e.message ?: "Couldn't load sessions")
+                }
+            }
         }
     }
 
     /** Null when nothing is chosen, so Gson leaves the field out of the body. */
     private fun MenuDetailsUiState.sessionAvailabilityForApi(): List<String>? =
-        sessions.takeIf { it.isNotEmpty() }
-            ?.sortedBy { it.ordinal }
-            ?.map { it.name }
+        sessions.takeIf { it.isNotEmpty() }?.toList()
 
     override fun updateQuantity(quantity: Int) {
         _uiState.update { it.copy(quantity = quantity) }
@@ -122,6 +149,8 @@ class MenuDetailsViewModel @Inject constructor(
     }
 
     override fun setExistingMenuItem(item: MenuItem, bitmap: Bitmap?) {
+        val itemSessions = item.sessionAvailability.orEmpty()
+            .filter { it.isNotBlank() }.map { it.uppercase(Locale.ROOT) }.toSet()
         _uiState.update {
             it.copy(
                 name = item.name,
@@ -130,7 +159,8 @@ class MenuDetailsViewModel @Inject constructor(
                 category = item.category.orEmpty(),
                 // Unknown (not returned by the list API) stays empty, so an update
                 // omits the field and the server keeps the current value.
-                sessions = MenuSession.fromApi(item.sessionAvailability),
+                sessions = itemSessions,
+                savedSessions = itemSessions,
                 quantity = item.quantity?.toIntOrNull() ?: 0,
                 price = item.price?.toDoubleOrNull() ?: 0.0,
                 isItemAvailable = item.isAvailable ?: true,
@@ -184,14 +214,13 @@ class MenuDetailsViewModel @Inject constructor(
                 val response = repository.addMenuItem(businessId, request)
 
                 if (!response.isSuccessful) {
-                    throw Exception(
-                        response.errorBody()?.string() ?: "Failed to add menu item"
-                    )
+                    throw Exception(response.errorMessage("Failed to add menu item"))
                 }
 
-                val menuItemId =
-                    response.body()?.menuItemUpdateResponse?.menuItemId
-                        ?: throw Exception("Menu item ID not returned")
+                // Refusals (e.g. code 70, session turned off) are HTTP 200 with a message and no id.
+                val result = response.body()?.menuItemUpdateResponse
+                val menuItemId = result?.menuItemId
+                    ?: throw Exception(result?.message ?: "Menu item ID not returned")
 
                 // STEP 2: Upload image and WAIT until completion
                 ui.imageUri?.let { uri ->
@@ -266,10 +295,7 @@ class MenuDetailsViewModel @Inject constructor(
                 )
 
                 if (!response.isSuccessful) {
-                    val error = response.errorBody()?.string()
-                        ?: "Image upload failed"
-
-                    throw Exception(error)
+                    throw Exception(response.errorMessage("Image upload failed"))
                 }
 
                 Log.d(
@@ -327,9 +353,13 @@ class MenuDetailsViewModel @Inject constructor(
                 )
 
                 if (!response.isSuccessful) {
-                    throw Exception(
-                        response.errorBody()?.string() ?: "Failed to update menu item"
-                    )
+                    throw Exception(response.errorMessage("Failed to update menu item"))
+                }
+
+                // Refusals (e.g. code 70, session turned off) are HTTP 200 too.
+                val result = response.body()?.menuItemUpdateResponse
+                if (result?.code != MENU_ITEM_UPDATED) {
+                    throw Exception(result?.message ?: "Failed to update menu item")
                 }
 
                 // STEP 2: Upload image only if a new image was selected
@@ -377,9 +407,7 @@ class MenuDetailsViewModel @Inject constructor(
                 val response = repository.deleteMenuItem(businessId, menuItemId)
 
                 if (!response.isSuccessful) {
-                    throw Exception(
-                        response.errorBody()?.string() ?: "Failed to delete menu item"
-                    )
+                    throw Exception(response.errorMessage("Failed to delete menu item"))
                 }
 
                 _uiState.update { it.copy(isLoading = false, isDeleting = false) }
@@ -409,13 +437,18 @@ class MenuDetailsViewModel @Inject constructor(
     }
 }
 
+private const val MENU_ITEM_UPDATED = "51"
+
 interface IMenuDetailsViewModel{
     val uiState: StateFlow<MenuDetailsUiState>
     fun updateName(name: String)
     fun updateDescription(desc: String)
     fun updateIngredients(ing: String)
     fun updateCategory(cat: String)
-    fun toggleSession(session: MenuSession)
+    /** Loads the restaurant's sessions to choose from. */
+    fun loadSessions(businessId: String)
+    /** [session] is a session key or ALL_DAY. */
+    fun toggleSession(session: String)
     fun updateQuantity(quantity: Int)
     fun updatePrice(price: Double)
     fun toggleVeg()

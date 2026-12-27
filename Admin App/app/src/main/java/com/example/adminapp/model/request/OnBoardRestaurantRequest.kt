@@ -45,11 +45,7 @@ data class OnBoardBusinessRequest(
 	var type: String? = null,
 
 	@field:SerializedName("phoneNo")
-	var phoneNo: String? = null,
-
-	/** Required by the backend: at least one daily "HH:mm" slot (India time). */
-	@field:SerializedName("operatingHours")
-	var operatingHours: List<TimeSlot>? = null
+	var phoneNo: String? = null
 )
 
 data class Address(

@@ -135,7 +135,7 @@ fun RestaurantListTabContent(
                                 navController.navigate(
                                     Screen.MenuHome.createRoute(
                                         restaurant.id ?: "",
-                                        readonly = false
+                                        onboarded = false
                                     )
                                 )
                             }
@@ -144,7 +144,7 @@ fun RestaurantListTabContent(
                                 navController.navigate(
                                     Screen.MenuHome.createRoute(
                                         restaurant.id ?: "",
-                                        readonly = true
+                                        onboarded = true
                                     )
                                 )
                             }
