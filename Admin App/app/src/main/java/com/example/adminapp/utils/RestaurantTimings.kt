@@ -37,6 +37,16 @@ object RestaurantTimings {
     fun parseHhMm(time: String): Pair<Int, Int> =
         if (isValidTime(time)) time.substring(0, 2).toInt() to time.substring(3, 5).toInt() else 0 to 0
 
+    /** "18:30" → "6:30 PM". */
+    fun displayTime(time: String): String {
+        val (hour, minute) = parseHhMm(time)
+        val hour12 = if (hour % 12 == 0) 12 else hour % 12
+        return "%d:%02d %s".format(Locale.US, hour12, minute, if (hour < 12) "AM" else "PM")
+    }
+
+    /** Like [displayTime], but "6 PM" on the hour. */
+    fun shortTime(time: String): String = displayTime(time).replace(":00", "")
+
     /** "2026-12-07T09:00:00.000+05:30" → "07 Dec 2026, 09:00 AM" (India time); input returned if unparsable. */
     fun displayReopenAt(reopenAt: String): String {
         val parsed = listOf("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mmXXX")

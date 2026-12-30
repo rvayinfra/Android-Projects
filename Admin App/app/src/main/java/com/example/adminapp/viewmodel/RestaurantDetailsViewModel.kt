@@ -51,10 +51,14 @@ class RestaurantDetailsViewModel @Inject constructor(
     override val onboardingUiState = MutableStateFlow(OnBoardingUIState())
     override val restaurantImageUri = MutableStateFlow<Uri?>(null)
 
+    /** True once a place was confirmed on the map; otherwise the position comes from the typed address. */
+    private var isLocationPinned = false
+
     override fun setRestaurantImage(uri: Uri) {
         restaurantImageUri.value = uri
     }
     override fun setSelectedLocation(latLng: LatLng, address: Address?) {
+        isLocationPinned = true
         locationState.value = RestaurantLocationState(latLng, address)
         updateRestaurantDetails(
             restaurantDetails.value?.copy(
@@ -94,8 +98,8 @@ class RestaurantDetailsViewModel @Inject constructor(
                 return@launch
             }
 
-            // Try to resolve LatLng and country if latLng is null
-            if (locationState.value?.latLng == null || restaurant.country.isBlank()) {
+            // Look up the typed address when nothing was pinned, or when the country is missing
+            if (!isLocationPinned || restaurant.country.isBlank()) {
                 val fullAddress = listOfNotNull(
                     restaurant.location,
                     restaurant.district,
@@ -107,7 +111,9 @@ class RestaurantDetailsViewModel @Inject constructor(
                 val resolvedAddress = getAddressFromLocationName(context, fullAddress)
 
                 if (resolvedAddress != null) {
-                    val resolvedLatLng = LatLng(resolvedAddress.latitude, resolvedAddress.longitude)
+                    val pinnedLatLng = locationState.value?.latLng?.takeIf { isLocationPinned }
+                    val resolvedLatLng = pinnedLatLng
+                        ?: LatLng(resolvedAddress.latitude, resolvedAddress.longitude)
 
                     // Update location state and restaurant details
                     locationState.value = RestaurantLocationState(
@@ -177,10 +183,9 @@ class RestaurantDetailsViewModel @Inject constructor(
     private fun uploadRestaurantImage(businessId: String?, imageUri: Uri?) {
         viewModelScope.launch {
             try {
-                val image1Part = prepareImagePart(context,"image1", imageUri)
-                val file = File(getRealPathFromUri(context, imageUri))
-                val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
-                val part = MultipartBody.Part.createFormData("image1", file.name, requestFile)
+                val image1Part = withContext(Dispatchers.IO) {
+                    prepareImagePart(context, "image1", imageUri)
+                }
 
                 val response = apiRepository.uploadBusinessImage(
                     businessId = businessId,image1Part
@@ -201,10 +206,11 @@ class RestaurantDetailsViewModel @Inject constructor(
         if (uri == null) return null
 
         val mimeType = context.contentResolver.getType(uri) ?: "image/*"
-        val file = File(getRealPathFromUri(context, uri))
+        // A copy, because a gallery or camera photo often has no file path of its own.
+        val file = getFileFromUri(context, uri)
 
-        if (!file.exists()) {
-            Log.e("ImageUpload", "File not found: ${file.absolutePath}")
+        if (file.length() == 0L) {
+            Log.e("ImageUpload", "Could not read the photo: $uri")
             return null
         }
 

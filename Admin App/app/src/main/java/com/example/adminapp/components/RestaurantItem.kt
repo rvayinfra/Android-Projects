@@ -124,13 +124,13 @@ fun RestaurantItem(
 }
 
 @Composable
-private fun RestaurantOverflowMenu(
+internal fun RestaurantOverflowMenu(
     isDeleting: Boolean,
     enabled: Boolean,
     onDeleteClick: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (isDeleting) {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
@@ -142,7 +142,7 @@ private fun RestaurantOverflowMenu(
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
                     contentDescription = "More options",
-                    tint = if (enabled) Color.DarkGray else Color.LightGray
+                    tint = if (enabled) Color.Black else Color.LightGray
                 )
             }
             DropdownMenu(

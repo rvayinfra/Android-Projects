@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.AdminApp" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_amber</item>
+        <!-- System launch screen: plain amber without the launcher icon, then our splash -->
+        <item name="android:windowSplashScreenBackground">@color/brand_amber</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

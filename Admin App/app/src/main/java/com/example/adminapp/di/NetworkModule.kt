@@ -2,11 +2,10 @@ package com.example.adminapp.di
 
 import com.example.adminapp.network.AuthApiService
 import com.example.adminapp.network.SecureApiService
+import com.example.adminapp.network.TokenInterceptor
 import com.example.adminapp.repository.AuthRepository
 import com.example.adminapp.repository.SecureRepository
-import com.example.adminapp.utils.Constants.ACCESS_TOKEN
 import com.example.adminapp.utils.Constants.BASE_URL
-import com.example.adminapp.utils.SharedPrefManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -31,24 +30,16 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideAuthInterceptor(): Interceptor {
-        return Interceptor { chain ->
-            val token = SharedPrefManager.getStringPreference(ACCESS_TOKEN)
-            val requestBuilder = chain.request().newBuilder()
-            token?.let {
-                requestBuilder.addHeader("Authorization", "Bearer $it")
-            }
-            chain.proceed(requestBuilder.build())
-        }
-    }
+    fun provideAuthInterceptor(authApi: AuthApiService): Interceptor = TokenInterceptor(authApi)
 
     @Provides
     @Singleton
     @UnauthenticatedClient
-    fun provideUnauthenticatedOkHttpClient(
-        logging: HttpLoggingInterceptor
-    ): OkHttpClient = OkHttpClient.Builder()
-        .addInterceptor(logging)
+    fun provideUnauthenticatedOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        // Used for login only: never log the body, it holds the password.
+        .addInterceptor(
+            HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }
+        )
         .build()
 
     @Provides

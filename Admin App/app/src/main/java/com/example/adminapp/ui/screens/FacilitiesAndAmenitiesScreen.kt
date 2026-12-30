@@ -2,36 +2,74 @@ package com.example.adminapp.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.example.adminapp.components.DropdownSelector
-import com.example.adminapp.components.FacilityCheckbox
-import com.example.adminapp.components.HomeTopBar
-import com.example.adminapp.components.PrimaryButton
-import com.example.adminapp.viewmodel.IFacilitiesViewModel
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.compose.rememberNavController
+import com.example.adminapp.components.BrandButton
+import com.example.adminapp.components.BrandFormScreen
+import com.example.adminapp.components.OptionSheet
 import com.example.adminapp.navigation.Screen
 import com.example.adminapp.ui.state.FacilitiesUiState
-import com.example.adminapp.ui.theme.VeryLightGrey
-import com.example.adminapp.utils.enums.TimingsScreenMode
+import com.example.adminapp.ui.theme.BrandAmber
+import com.example.adminapp.ui.theme.CompactFieldText
+import com.example.adminapp.ui.theme.ErrorText
+import com.example.adminapp.ui.theme.PlaceholderGrey
+import com.example.adminapp.ui.theme.SmallButtonLabel
+import com.example.adminapp.utils.enums.OverviewSource
 import com.example.adminapp.utils.extensions.toggleYesNo
+import com.example.adminapp.viewmodel.IFacilitiesViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+
+/** Rating values as the server stores them; see [ratingLabel] for the text shown. */
+private val RatingOptions = listOf("Poor", "Average", "Good", "VeryGood", "Excellent")
+
+internal fun ratingLabel(value: String) = if (value == "VeryGood") "Very Good" else value
+
+private const val MAX_CAPACITY_DIGITS = 4
 
 @Composable
 fun FacilitiesAndAmenitiesScreen(
@@ -45,124 +83,216 @@ fun FacilitiesAndAmenitiesScreen(
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
             Toast.makeText(context, "Submitted Successfully!", Toast.LENGTH_SHORT).show()
-            navController.navigate(Screen.RestaurantTimings.createRoute(businessId, TimingsScreenMode.ONBOARDING)){
+            navController.navigate(Screen.Overview.createRoute(businessId, OverviewSource.FACILITIES_SCREEN)){
                 launchSingleTop = true
             }
             viewModel.markSuccessHandled()
         }
     }
 
-    LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            HomeTopBar(
-                title = "Facilities and Amenities",
-                showBackButton = true,
-                onBackClick = { navController.popBackStack() }
-            )
-        },
-        bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (!uiState.errorMessage.isNullOrEmpty()) {
-                    Text(
-                        text = uiState.errorMessage ?: "",
-                        color = Color.Red,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                PrimaryButton(
-                    text = "Submit",
-                    onClick = { viewModel.submitFacilities(businessId) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !uiState.isLoading
-                )
-            }
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize()
-                .background(VeryLightGrey)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-           /* FacilityCheckbox("Kitchen Hygiene", uiState.kitchenHygiene) {
-                viewModel.updateFacility { it.copy(kitchenHygiene = it.kitchenHygiene.toggleYesNo()) }
-            }*/
-
-            FacilityCheckbox("Air Conditioning (A/C)", uiState.airConditioning) {
+    BrandFormScreen(
+        heading = "Facilities and Amenities",
+        subtitle = "Tick, select or enter what applies.",
+        onBack = { navController.popBackStack() }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            TickRow("Air Conditioning (A/C)", uiState.airConditioning == "YES") {
                 viewModel.updateFacility { it.copy(airConditioning = it.airConditioning.toggleYesNo()) }
             }
-
-            FacilityCheckbox("Purified Water", uiState.purifiedWater) {
+            TickRow("Purified Water", uiState.purifiedWater == "YES") {
                 viewModel.updateFacility { it.copy(purifiedWater = it.purifiedWater.toggleYesNo()) }
             }
-
-            DropdownSelector("Kitchen Hygiene", uiState.kitchenHygiene, TextOptions.options) { selected ->
+            RatingRow("Kitchen Hygiene", uiState.kitchenHygiene) { selected ->
                 viewModel.updateFacility { it.copy(kitchenHygiene = selected) }
             }
-
-            DropdownSelector("Seating Capacity", uiState.seatingCapacity, NumbersOptions.options) { selected ->
-                viewModel.updateFacility { it.copy(seatingCapacity = selected) }
+            NumberRow("Seating Capacity", uiState.seatingCapacity) { number ->
+                viewModel.updateFacility { it.copy(seatingCapacity = number) }
             }
-
-            DropdownSelector("Restaurant Cleanliness", uiState.restaurantCleanliness, TextOptions.options) { selected ->
+            RatingRow("Restaurant Cleanliness", uiState.restaurantCleanliness) { selected ->
                 viewModel.updateFacility { it.copy(restaurantCleanliness = selected) }
             }
-
-            DropdownSelector("Car Parking Capacity", uiState.carParkingCapacity, NumbersOptions.options) { selected ->
-                viewModel.updateFacility { it.copy(carParkingCapacity = selected) }
+            NumberRow("Car Parking Capacity", uiState.carParkingCapacity) { number ->
+                viewModel.updateFacility { it.copy(carParkingCapacity = number) }
             }
-
-            DropdownSelector("Restroom Cleanliness", uiState.restroomCleanliness, TextOptions.options) { selected ->
+            RatingRow("Restroom Cleanliness", uiState.restroomCleanliness) { selected ->
                 viewModel.updateFacility { it.copy(restroomCleanliness = selected) }
             }
-
-            DropdownSelector("Restaurant Ambiance", uiState.restaurantAmbiance, TextOptions.options) { selected ->
+            RatingRow("Restaurant Ambiance", uiState.restaurantAmbiance) { selected ->
                 viewModel.updateFacility { it.copy(restaurantAmbiance = selected) }
             }
         }
+
+        Spacer(Modifier.height(44.dp))
+        BrandButton(
+            text = "Submit",
+            onClick = { viewModel.submitFacilities(businessId) },
+            enabled = uiState.canSubmit,
+            loading = uiState.isLoading,
+            showArrow = false
+        )
+        uiState.errorMessage?.let {
+            Text(
+                text = it,
+                style = ErrorText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+            )
+        }
     }
 }
 
-object SeatingOptions {
-    val options = listOf("1-5", "6-10", "10-15", "15Above")
+@Composable
+private fun TickRow(label: String, checked: Boolean, onToggle: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    FacilityRow(
+        label = label,
+        modifier = Modifier.toggleable(
+            value = checked,
+            role = Role.Checkbox,
+            onValueChange = { onToggle() }
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .then(
+                    if (checked) Modifier.background(BrandAmber, shape)
+                    else Modifier.border(1.dp, Color.Black, shape)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (checked) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
 }
 
-object CleanlinessOptions {
-    val options = listOf("Poor", "Average", "Good", "VeryGood", "Excellent")
+/** Opens a sheet with the ratings. */
+@Composable
+private fun RatingRow(label: String, value: String?, onSelected: (String) -> Unit) {
+    var showOptions by rememberSaveable { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    FacilityRow(label = label) {
+        Row(
+            modifier = Modifier
+                .size(FieldWidth, FieldHeight)
+                .clip(FieldShape)
+                .border(1.dp, Color.Black, FieldShape)
+                .clickable(role = Role.DropdownList) {
+                    focusManager.clearFocus()
+                    showOptions = true
+                }
+                .semantics { contentDescription = label }
+                .padding(start = 19.dp, end = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = value?.let(::ratingLabel) ?: "Select",
+                style = CompactFieldText,
+                color = if (value == null) PlaceholderGrey else Color.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = Color.Black,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+
+    if (showOptions) {
+        OptionSheet(
+            title = label,
+            options = RatingOptions,
+            selected = value,
+            onSelected = onSelected,
+            onDismiss = { showOptions = false },
+            optionLabel = ::ratingLabel
+        )
+    }
 }
 
-object ParkingOptions {
-    val options = listOf("None", "1-5", "6-10", "10-15", "15Above")
+@Composable
+private fun NumberRow(label: String, value: String?, onValueChange: (String) -> Unit) {
+    val text = value.orEmpty()
+    FacilityRow(label = label) {
+        BasicTextField(
+            value = text,
+            onValueChange = { input ->
+                onValueChange(input.filter { it.isDigit() }.take(MAX_CAPACITY_DIGITS))
+            },
+            modifier = Modifier
+                .width(FieldWidth)
+                .semantics { contentDescription = label },
+            singleLine = true,
+            textStyle = CompactFieldText,
+            cursorBrush = SolidColor(Color.Black),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Done
+            ),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier
+                        .size(FieldWidth, FieldHeight)
+                        .border(1.dp, Color.Black, FieldShape)
+                        .padding(horizontal = 19.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (text.isEmpty()) {
+                        Text(
+                            text = "Enter Number",
+                            style = CompactFieldText,
+                            color = PlaceholderGrey,
+                            maxLines = 1
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        )
+    }
 }
 
-object RestroomOptions {
-    val options = listOf("Poor", "Average", "Good", "VeryGood", "Excellent")
+private val FieldWidth = 156.dp
+private val FieldHeight = 46.dp
+private val FieldShape = RoundedCornerShape(23.dp)
+
+@Composable
+private fun FacilityRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    control: @Composable () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = FieldHeight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = SmallButtonLabel,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp)
+        )
+        control()
+    }
 }
 
-object AmbianceOptions {
-    val options = listOf("Poor", "Average", "Good", "VeryGood", "Excellent")
-}
-
-object NumbersOptions {
-    val options = listOf("1-5", "6-10", "10-15", "15Above")
-}
-object TextOptions {
-    val options = listOf("Poor", "Average", "Good", "VeryGood", "Excellent")
-}
 class PreviewIFacilitiesViewModel : IFacilitiesViewModel{
     override val facilitiesUiState: MutableStateFlow<FacilitiesUiState> =
         MutableStateFlow(FacilitiesUiState())
@@ -174,7 +304,7 @@ class PreviewIFacilitiesViewModel : IFacilitiesViewModel{
     override fun markSuccessHandled() {}
 
 }
-@Preview
+@Preview(widthDp = 412, heightDp = 915)
 @Composable
 fun PreviewFacilitiesAndAmenities(){
     FacilitiesAndAmenitiesScreen(

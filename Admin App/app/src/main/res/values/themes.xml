@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.AdminApp" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.AdminApp" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Amber from the first frame, so launch runs straight into the splash screen -->
+        <item name="android:windowBackground">@color/brand_amber</item>
+    </style>
 </resources>

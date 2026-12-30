@@ -12,6 +12,7 @@ import com.example.adminapp.model.response.LogInResponse
 import com.example.adminapp.repository.AuthRepository
 import com.example.adminapp.ui.state.LoginUIState
 import com.example.adminapp.utils.Constants
+import com.example.adminapp.utils.CredentialStore
 import com.example.adminapp.utils.SharedPrefManager
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,17 +48,14 @@ class LoginViewModel @Inject constructor(
     override fun login() {
         val state = loginUiState.value
 
-        if (state.username.isBlank() || state.password.isBlank()) {
-            updateLoginState { it.copy(errorMessage = "Username and password cannot be empty") }
-            return
-        }
+        if (!state.canSubmit || state.isLoading) return
 
         viewModelScope.launch {
             updateLoginState { it.copy(isLoading = true, errorMessage = null) }
 
             try {
                 val loginRequest = LogInRequest().apply {
-                    loginRequest = Request(state.username, state.password)
+                    loginRequest = Request(state.username.trim(), state.password)
                 }
 
                 val response = apiRepository.login(loginRequest)
@@ -66,6 +64,7 @@ class LoginViewModel @Inject constructor(
                     val loginResponse = response.body()?.loginResponse
                     if (!loginResponse?.token.isNullOrEmpty()) {
                         SharedPrefManager.setStringPreference(Constants.ACCESS_TOKEN, loginResponse!!.token)
+                        loginRequest.loginRequest?.let(CredentialStore::save)
                         updateLoginState { it.copy(isLoading = false, isLoggedIn = true) }
                     } else {
                         updateLoginState {

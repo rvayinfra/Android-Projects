@@ -45,6 +45,9 @@ sealed class Screen(val route: String) {
             }
         }
     }
+    object ProofreadMenu : Screen("proofread_menu/{businessId}") {
+        fun createRoute(businessId: String) = "proofread_menu/$businessId"
+    }
     object MenuQualityCheck : Screen("menu_quality_check/{businessId}") {
         fun createRoute(businessId: String) = "menu_quality_check/$businessId"
     }

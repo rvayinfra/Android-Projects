@@ -4,40 +4,49 @@ import android.location.Address
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,35 +54,36 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import coil.compose.rememberAsyncImagePainter
-import com.example.adminapp.components.HomeTopBar
-import com.example.adminapp.components.LabeledText
-import com.example.adminapp.components.LabeledEditTextField
-import com.example.adminapp.components.LocationField
-import com.example.adminapp.components.PrimaryButton
+import com.example.adminapp.components.BrandButton
+import com.example.adminapp.components.BrandFormScreen
+import com.example.adminapp.components.FormDropdownField
+import com.example.adminapp.components.FormLocationField
+import com.example.adminapp.components.FormTextField
+import com.example.adminapp.components.PhoneNumberTransformation
 import com.example.adminapp.model.data.RestaurantDetails
 import com.example.adminapp.model.data.RestaurantLocationState
 import com.example.adminapp.navigation.Screen
-import com.example.adminapp.ui.theme.VeryLightGrey
+import com.example.adminapp.ui.theme.BrandAmber
+import com.example.adminapp.ui.theme.FieldText
+import com.example.adminapp.ui.theme.PlaceholderGrey
+import com.example.adminapp.ui.theme.SectionHeading
+import com.example.adminapp.ui.theme.SmallButtonLabel
+import com.example.adminapp.utils.IndianStates
+import com.example.adminapp.utils.Validation
 import com.example.adminapp.viewmodel.IRestaurantDetailsViewModelInterface
 import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
-
 
 @Composable
 fun RestaurantDetailsScreen(
     navController: NavController,
     viewModel: IRestaurantDetailsViewModelInterface /*= hiltViewModel()*/
 ) {
-    val restaurantDetails by viewModel.restaurantDetails.collectAsState()
-
-    val isLocationFilled = restaurantDetails?.location?.isNotBlank() == true &&
-            restaurantDetails?.district?.isNotBlank() == true &&
-            restaurantDetails?.state?.isNotBlank() == true &&
-            restaurantDetails?.pinCode?.isNotBlank() == true
-
-    val context = LocalContext.current
+    val savedDetails by viewModel.restaurantDetails.collectAsState()
+    val details = savedDetails ?: RestaurantDetails()
     val imageUri by viewModel.restaurantImageUri.collectAsState()
+    val context = LocalContext.current
 
     val launcherGallery =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -88,176 +98,205 @@ fun RestaurantDetailsScreen(
             }
         }
 
-    Scaffold(
-        topBar = {
-            HomeTopBar(
-                title = "",
-                showBackButton = true,
-                onBackClick = { navController.popBackStack() }
+    // Proceed turns amber once everything is filled; tapping it then checks the formats.
+    val isFilled = imageUri != null && listOf(
+        details.name, details.phone, details.location,
+        details.district, details.state, details.pinCode
+    ).all { it.isNotBlank() }
+    val isPhoneValid = Validation.isPhone(details.phone)
+    val isPinCodeValid = Validation.isPinCode(details.pinCode)
+    var showErrors by rememberSaveable { mutableStateOf(false) }
+
+    BrandFormScreen(
+        heading = "Restaurant Details",
+        subtitle = "Fill in the details below accurately.",
+        onBack = { navController.popBackStack() }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormTextField(
+                label = "Restaurant Name",
+                value = details.name,
+                onValueChange = { viewModel.updateRestaurantDetails(details.copy(name = it)) },
+                placeholder = "Enter Restaurant Name",
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                )
+            )
+            FormTextField(
+                label = "Restaurant Phone Number",
+                value = details.phone,
+                onValueChange = {
+                    viewModel.updateRestaurantDetails(
+                        details.copy(phone = Validation.phoneDigits(it))
+                    )
+                },
+                placeholder = "Enter Phone Number",
+                error = if (showErrors && !isPhoneValid) "Enter a valid phone number" else null,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                ),
+                visualTransformation = PhoneNumberTransformation
+            )
+            FormLocationField(
+                value = details.location,
+                onValueChange = { viewModel.updateRestaurantDetails(details.copy(location = it)) },
+                onOpenMap = { navController.navigate(Screen.MapPicker.route) },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                )
+            )
+            FormTextField(
+                label = "District",
+                value = details.district,
+                onValueChange = { viewModel.updateRestaurantDetails(details.copy(district = it)) },
+                placeholder = "Enter District",
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Done
+                )
+            )
+            FormDropdownField(
+                label = "State",
+                value = details.state,
+                options = IndianStates,
+                onSelected = { viewModel.updateRestaurantDetails(details.copy(state = it)) },
+                placeholder = "Select State"
+            )
+            FormTextField(
+                label = "PIN Code",
+                value = details.pinCode,
+                onValueChange = {
+                    val digits = it.filter { char -> char.isDigit() }
+                        .take(Validation.PIN_CODE_LENGTH)
+                    viewModel.updateRestaurantDetails(details.copy(pinCode = digits))
+                },
+                placeholder = "Enter PIN Code",
+                error = if (showErrors && !isPinCodeValid) "Enter a 6 digit PIN Code" else null,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                )
             )
         }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize()
-                .background(VeryLightGrey) // Full background
-        ) {
+
+        Spacer(Modifier.height(16.dp))
+        Text(text = "Upload Restaurant Image", style = SectionHeading)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            RestaurantPhoto(imageUri = imageUri, modifier = Modifier.weight(184f))
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.weight(172f),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                LabeledText(
-                    text = "Restaurant Details",
-                    style = MaterialTheme.typography.titleLarge,
+                PhotoSourceButton(
+                    text = "Gallery",
+                    icon = Icons.Outlined.Image,
+                    onClick = { launcherGallery.launch("image/*") }
                 )
-                LabeledText(
-                    text = "Fill in the below details accurately",
-                    style = MaterialTheme.typography.bodyMedium,
+                PhotoSourceButton(
+                    text = "Camera",
+                    icon = Icons.Outlined.CameraAlt,
+                    onClick = { launcherCamera.launch(null) }
                 )
-
-                LabeledEditTextField(
-                    value = restaurantDetails?.name ?: "",
-                    onValueChange = {
-                        viewModel.updateRestaurantDetails(restaurantDetails?.copy(name = it))
-                    },
-                    label = "Restaurant Name"
-                )
-
-                LabeledEditTextField(
-                    value = restaurantDetails?.phone ?: "",
-                    onValueChange = {
-                        val filtered = it.filter { char -> char.isDigit() }.take(10)
-                        viewModel.updateRestaurantDetails(restaurantDetails?.copy(phone = filtered))
-                    },
-                    label = "Restaurant Phone No.",
-                    keyboardType = KeyboardType.Phone
-                )
-
-                LocationField(
-                    location = restaurantDetails?.location ?: "",
-                    onLocationChange = {
-                        viewModel.updateRestaurantDetails(restaurantDetails?.copy(location = it))
-                    },
-                    onClickMapPicker = { navController.navigate(Screen.MapPicker.route) }
-                )
-
-                LabeledEditTextField(
-                    value = restaurantDetails?.district ?: "",
-                    onValueChange = {
-                        viewModel.updateRestaurantDetails(restaurantDetails?.copy(district = it))
-                    },
-                    label = "District"
-                )
-
-                LabeledEditTextField(
-                    value = restaurantDetails?.state ?: "",
-                    onValueChange = {
-                        viewModel.updateRestaurantDetails(restaurantDetails?.copy(state = it))
-                    },
-                    label = "State"
-                )
-
-                LabeledEditTextField(
-                    value = restaurantDetails?.pinCode ?: "",
-                    onValueChange = {
-                        viewModel.updateRestaurantDetails(restaurantDetails?.copy(pinCode = it))
-                    },
-                    label = "PinCode",
-                    keyboardType = KeyboardType.Number
-                )
-
-                LabeledText(
-                    text = "Upload Restaurant Image:",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val imageModifier = Modifier
-                        .width(200.dp)
-                        .height(150.dp)
-                        .clip(RoundedCornerShape(8.dp))
-
-                    if (imageUri != null) {
-                        Image(
-                            painter = rememberAsyncImagePainter(imageUri),
-                            contentDescription = "Selected Restaurant Image",
-                            modifier = imageModifier
-                        )
-                    } else {
-                        Box(
-                            modifier = imageModifier
-                                .background(Color.LightGray),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("No Image", fontSize = 14.sp, color = Color.DarkGray)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Column(
-                        modifier = Modifier
-                            .wrapContentSize()
-                            .padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Gallery Button
-                        Column(
-                            modifier = Modifier
-                                .clickable { launcherGallery.launch("image/*") }
-                                .padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Image,
-                                contentDescription = "Gallery",
-                                modifier = Modifier.size(32.dp)
-                            )
-                            LabeledText(
-                                text = "Gallery",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-
-                        // Camera Button
-                        Column(
-                            modifier = Modifier
-                                .clickable { launcherCamera.launch(null) }
-                                .padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CameraAlt,
-                                contentDescription = "Camera",
-                                modifier = Modifier.size(32.dp)
-                            )
-                            LabeledText(
-                                text = "Camera",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                }
-                AnimatedVisibility(visible = isLocationFilled) {
-                    PrimaryButton(
-                        text = "Proceed",
-                        onClick = { navController.navigate(Screen.OwnerDetails.route) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                    )
-                }
             }
         }
+
+        Spacer(Modifier.height(28.dp))
+        BrandButton(
+            text = "Proceed",
+            enabled = isFilled,
+            onClick = {
+                showErrors = true
+                if (isPhoneValid && isPinCodeValid) {
+                    navController.navigate(Screen.OwnerDetails.route)
+                }
+            }
+        )
+    }
+}
+
+/** The chosen photo cropped to fill, or a dashed "No Image Yet" box. */
+@Composable
+private fun RestaurantPhoto(imageUri: Uri?, modifier: Modifier = Modifier) {
+    if (imageUri != null) {
+        Image(
+            painter = rememberAsyncImagePainter(imageUri),
+            contentDescription = "Restaurant image",
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .height(144.dp)
+                .clip(RoundedCornerShape(20.dp))
+        )
+    } else {
+        Column(
+            modifier = modifier
+                .height(144.dp)
+                .dashedBorder(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Image,
+                contentDescription = null,
+                tint = PlaceholderGrey,
+                modifier = Modifier.size(40.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "No Image Yet",
+                style = FieldText.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                color = PlaceholderGrey
+            )
+        }
+    }
+}
+
+private fun Modifier.dashedBorder(): Modifier = drawBehind {
+    val strokeWidth = 1.5.dp.toPx()
+    val dash = 4.dp.toPx()
+    drawRoundRect(
+        color = PlaceholderGrey,
+        topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
+        size = Size(size.width - strokeWidth, size.height - strokeWidth),
+        cornerRadius = CornerRadius(20.dp.toPx()),
+        style = Stroke(
+            width = strokeWidth,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
+        )
+    )
+}
+
+@Composable
+private fun PhotoSourceButton(text: String, icon: ImageVector, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(shape)
+            .border(1.dp, Color.Black, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(BrandAmber, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.Black,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        Text(text = text, style = SmallButtonLabel, maxLines = 1)
     }
 }
 

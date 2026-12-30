@@ -1,9 +1,9 @@
 package com.example.adminapp.utils.enums
 
 enum class TimingsScreenMode {
-    /** Step in the create-restaurant flow: saves everything, then goes to Overview. */
-    ONBOARDING,
+    /** First step of adding a menu: saving goes on to Add Menu Item. */
+    ADD_ITEMS,
 
-    /** Opened from an existing restaurant's Profile tab: saves only what changed, then goes back. */
+    /** Saving goes back. */
     EDIT
 }

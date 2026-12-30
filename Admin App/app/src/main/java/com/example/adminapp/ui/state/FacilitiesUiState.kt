@@ -14,4 +14,11 @@ data class FacilitiesUiState(
     val isLoading: Boolean = false,
     val isSuccess: Boolean = false,
     val errorMessage: String? = null
-)
+) {
+    /** The two tick boxes are optional; everything else must be filled. */
+    val canSubmit: Boolean
+        get() = listOf(
+            kitchenHygiene, seatingCapacity, restaurantCleanliness,
+            carParkingCapacity, restroomCleanliness, restaurantAmbiance
+        ).none { it.isNullOrBlank() }
+}

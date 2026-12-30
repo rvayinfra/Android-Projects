@@ -1,8 +1,8 @@
 package com.example.adminapp.viewmodel
 
 import com.example.adminapp.utils.extensions.errorMessage
+import com.example.adminapp.utils.extensions.formatPrice
 import android.content.Context
-import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
@@ -20,6 +20,7 @@ import com.example.adminapp.model.data.ALL_DAY_SESSION
 import com.example.adminapp.model.data.toRestaurantSession
 import com.example.adminapp.model.response.MenuTimingsResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,7 +64,7 @@ class MenuDetailsViewModel @Inject constructor(
 
     /**
      * ALL_DAY is exclusive: choosing it clears the specific sessions, and choosing a
-     * specific session clears ALL_DAY. Deselecting the last one falls back to ALL_DAY.
+     * specific session clears ALL_DAY. With none chosen the form is not complete.
      */
     override fun toggleSession(session: String) {
         _uiState.update { state ->
@@ -73,7 +74,7 @@ class MenuDetailsViewModel @Inject constructor(
                 session == ALL_DAY_SESSION -> setOf(ALL_DAY_SESSION)
                 else -> current - ALL_DAY_SESSION + session
             }
-            state.copy(sessions = next.ifEmpty { setOf(ALL_DAY_SESSION) })
+            state.copy(sessions = next)
         }
     }
 
@@ -110,7 +111,7 @@ class MenuDetailsViewModel @Inject constructor(
         _uiState.update { it.copy(quantity = quantity) }
     }
 
-    override fun updatePrice(price: Double) {
+    override fun updatePrice(price: String) {
         _uiState.update { it.copy(price = price) }
     }
 
@@ -123,7 +124,7 @@ class MenuDetailsViewModel @Inject constructor(
     }
 
     override fun setImage(uri: Uri) {
-        _uiState.update { it.copy(imageUri = uri,imageBitmap = null) }
+        _uiState.update { it.copy(imageUri = uri) }
     }
 
     override fun toggleHalfPlateEnabled() {
@@ -134,7 +135,7 @@ class MenuDetailsViewModel @Inject constructor(
         _uiState.update { it.copy(halfPlateQuantity = quantity) }
     }
 
-    override fun updateHalfPlatePrice(price: Double) {
+    override fun updateHalfPlatePrice(price: String) {
         _uiState.update { it.copy(halfPlatePrice = price) }
     }
 
@@ -142,7 +143,9 @@ class MenuDetailsViewModel @Inject constructor(
         _uiState.update { it.copy(halfPlateDescription = desc) }
     }
 
-    override fun setExistingMenuItem(item: MenuItem, bitmap: Bitmap?) {
+    override fun setExistingMenuItem(item: MenuItem) {
+        // Keep what was typed when the screen is shown again or the menu is reloaded.
+        if (_uiState.value.loadedItemId == item.id && _uiState.value.hasChanges) return
         val itemSessions = item.sessionAvailability.orEmpty()
             .filter { it.isNotBlank() }.map { it.uppercase(Locale.ROOT) }.toSet()
         _uiState.update {
@@ -156,16 +159,16 @@ class MenuDetailsViewModel @Inject constructor(
                 sessions = itemSessions,
                 savedSessions = itemSessions,
                 quantity = item.quantity?.toIntOrNull() ?: 0,
-                price = item.price?.toDoubleOrNull() ?: 0.0,
+                price = formatPrice(item.price),
                 isItemAvailable = item.isAvailable ?: true,
                 isVeg = item.menutype?.equals("VEG", ignoreCase = true) ?: true,
                 isHalfPlateEnabled = item.isHalfPlateEnabled ?: false,
                 halfPlateQuantity = item.halfPlateQuantity?.toIntOrNull() ?: 0,
-                halfPlatePrice = item.halfPlatePrice?.toDoubleOrNull() ?: 0.0,
+                halfPlatePrice = formatPrice(item.halfPlatePrice),
                 halfPlateDescription = item.halfPlateDescription.orEmpty(),
                 menuType = item.menutype.orEmpty(),
-                imageBitmap = bitmap
-            )
+                loadedItemId = item.id
+            ).let { state -> state.copy(savedValues = state.formValues()) }
         }
     }
 
@@ -183,7 +186,7 @@ class MenuDetailsViewModel @Inject constructor(
                 isAvailable = ui.isItemAvailable,
                 itemType = ui.itemType,
                 quantity = ui.quantity.toString(),
-                price = ui.price,
+                price = ui.price.toDoubleOrNull() ?: 0.0,
                 name = ui.name,
                 menutype = if (ui.isVeg) "VEG" else "NON_VEG",
                 description = ui.description,
@@ -237,7 +240,7 @@ class MenuDetailsViewModel @Inject constructor(
             menuItemRequest = MenuItemRequest(
                 isAvailable = ui.isItemAvailable,
                 quantity = ui.quantity.toString(),
-                price = ui.price,
+                price = ui.price.toDoubleOrNull() ?: 0.0,
                 name = ui.name,
                 menutype = if (ui.isVeg) "VEG" else "NON_VEG",
                 description = ui.description,
@@ -248,7 +251,7 @@ class MenuDetailsViewModel @Inject constructor(
                 halfPlateQuantity = if (ui.isHalfPlateEnabled)
                     ui.halfPlateQuantity.toString() else "",
                 halfPlatePrice = if (ui.isHalfPlateEnabled)
-                    ui.halfPlatePrice else "",
+                    ui.halfPlatePrice.toDoubleOrNull() ?: 0.0 else "",
                 halfPlateDescription = if (ui.isHalfPlateEnabled)
                     ui.halfPlateDescription else ""
             )
@@ -273,16 +276,23 @@ class MenuDetailsViewModel @Inject constructor(
                     ?: throw Exception(result?.message ?: "Menu item ID not returned")
 
                 // STEP 2: Upload image and WAIT until completion
+                // The item exists now, so a failed photo must not lead to adding it a second time.
                 ui.imageUri?.let { uri ->
-                    uploadMenuImage(
-                        menuItemId = menuItemId,
-                        businessId = businessId,
-                        uri = uri,
-                        context = context
-                    )
+                    try {
+                        uploadMenuImage(
+                            menuItemId = menuItemId,
+                            businessId = businessId,
+                            uri = uri,
+                            context = context
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        onError("The item was added, but its photo was not uploaded. Edit the item to try again.")
+                    }
                 }
 
-                // STEP 3: Both operations succeeded
+                // STEP 3: Done
                 _uiState.update {
                     it.copy(isLoading = false)
                 }
@@ -422,7 +432,7 @@ class MenuDetailsViewModel @Inject constructor(
                 subcategory = ui.subCategory,
                 itemType = ui.itemType,
                 quantity = ui.quantity.toString(),
-                price = ui.price,
+                price = ui.price.toDoubleOrNull() ?: 0.0,
                 menutype = if (ui.isVeg) "VEG" else "NON_VEG",
                 isAvailable = ui.isItemAvailable,
                 isHalfPlateEnabled = ui.isHalfPlateEnabled,
@@ -473,7 +483,7 @@ class MenuDetailsViewModel @Inject constructor(
                 ingredients = ui.ingredients,
                 category = ui.category,
                 quantity = ui.quantity.toString(),
-                price = ui.price,
+                price = ui.price.toDoubleOrNull() ?: 0.0,
                 menutype = if (ui.isVeg) "VEG" else "NON_VEG",
                 isAvailable = ui.isItemAvailable,
                 sessionAvailability = ui.sessionAvailabilityForApi(),
@@ -483,7 +493,7 @@ class MenuDetailsViewModel @Inject constructor(
                 halfPlateQuantity = if (ui.isHalfPlateEnabled)
                     ui.halfPlateQuantity.toString() else "",
                 halfPlatePrice = if (ui.isHalfPlateEnabled)
-                    ui.halfPlatePrice else ""
+                    ui.halfPlatePrice.toDoubleOrNull() ?: 0.0 else ""
             )
         )
 
@@ -597,13 +607,13 @@ interface IMenuDetailsViewModel{
     /** [session] is a session key or ALL_DAY. */
     fun toggleSession(session: String)
     fun updateQuantity(quantity: Int)
-    fun updatePrice(price: Double)
+    fun updatePrice(price: String)
     fun toggleVeg()
     fun toggleItemAvailable()
     fun setImage(uri: Uri)
     fun toggleHalfPlateEnabled()
     fun updateHalfPlateQuantity(quantity: Int)
-    fun updateHalfPlatePrice(price: Double)
+    fun updateHalfPlatePrice(price: String)
     fun updateHalfPlateDescription(desc: String)
     fun addMenuItem(
         businessId: String,
@@ -611,7 +621,8 @@ interface IMenuDetailsViewModel{
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     )
-    fun setExistingMenuItem(item: MenuItem, bitmap: Bitmap? = null)
+    /** Fills the form with an item. Does nothing if that item is already in it. */
+    fun setExistingMenuItem(item: MenuItem)
     fun updateMenuItem(
         businessId: String,
         menuItemId: String,

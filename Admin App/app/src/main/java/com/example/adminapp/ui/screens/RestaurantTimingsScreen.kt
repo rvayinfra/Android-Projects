@@ -1,77 +1,80 @@
 package com.example.adminapp.ui.screens
 
+import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.example.adminapp.components.HomeTopBar
-import com.example.adminapp.components.PrimaryButton
-import com.example.adminapp.components.TimeRangeRow
+import com.example.adminapp.components.BottomActionBar
+import com.example.adminapp.components.BrandButton
+import com.example.adminapp.components.BrandFormScreen
+import com.example.adminapp.components.FormPickerField
+import com.example.adminapp.components.FormTextField
+import com.example.adminapp.components.MultiOptionSheet
+import com.example.adminapp.components.OptionSheet
+import com.example.adminapp.components.OutlinedPill
 import com.example.adminapp.model.data.RestaurantSession
 import com.example.adminapp.model.data.sessionLabel
 import com.example.adminapp.navigation.Screen
 import com.example.adminapp.ui.state.RestaurantTimingsAction
 import com.example.adminapp.ui.state.RestaurantTimingsUiState
-import com.example.adminapp.ui.theme.VeryLightGrey
-import com.example.adminapp.ui.theme.appThemeColor
+import com.example.adminapp.ui.theme.BrandAmber
+import com.example.adminapp.ui.theme.DisabledFill
+import com.example.adminapp.ui.theme.ErrorText
+import com.example.adminapp.ui.theme.FieldLabel
+import com.example.adminapp.ui.theme.FieldText
+import com.example.adminapp.ui.theme.PickerCaption
 import com.example.adminapp.utils.RestaurantTimings
-import com.example.adminapp.utils.enums.OverviewSource
+import com.example.adminapp.utils.enums.MenuScreenMode
 import com.example.adminapp.utils.enums.TimingsScreenMode
 import com.example.adminapp.viewmodel.IRestaurantTimingsViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+private const val NEW_SESSION = "New Session"
+
 /**
- * Menu Timings: the restaurant's sessions (on/off, times, custom ones) and weekly off days.
+ * Menu sessions (Breakfast, Lunch, …) and weekly off days, in India time.
  * The restaurant is open only while a session that is on is running.
- * ONBOARDING: step after Facilities & Amenities; Save & Continue / Skip go to Overview.
- * EDIT: opened from the restaurant's Profile tab; goes back after saving.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RestaurantTimingsScreen(
     navController: NavController,
@@ -81,13 +84,11 @@ fun RestaurantTimingsScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
-    val isOnboarding = mode == TimingsScreenMode.ONBOARDING
+    var showAddSession by remember { mutableStateOf(false) }
+    var showWeeklyOff by remember { mutableStateOf(false) }
 
-    val goToOverview = {
-        navController.navigate(Screen.Overview.createRoute(businessId, OverviewSource.FACILITIES_SCREEN)) {
-            launchSingleTop = true
-        }
-    }
+    val sessionsOff = uiState.sessions.filter { !it.enabled }
+    val canAddNew = uiState.sessions.size < RestaurantTimings.MAX_SESSIONS
 
     LaunchedEffect(businessId) {
         viewModel.loadCurrentTimings(businessId)
@@ -98,194 +99,202 @@ fun RestaurantTimingsScreen(
             viewModel.consumeSaveCompleted()
             uiState.successMessage?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
             viewModel.clearMessages()
-            if (isOnboarding) goToOverview() else navController.popBackStack()
+            if (mode == TimingsScreenMode.ADD_ITEMS) {
+                navController.navigate(
+                    Screen.MenuDetails.createRoute(businessId, MenuScreenMode.ADD)
+                ) {
+                    // Back from the item goes to the menu, not to the timings again.
+                    popUpTo(Screen.RestaurantTimings.route) { inclusive = true }
+                }
+            } else {
+                navController.popBackStack()
+            }
         }
     }
 
-    LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    if (showAddSession) {
+        // Sessions that are off can be turned on again; otherwise a new one is added.
+        OptionSheet(
+            title = "Add Session",
+            options = sessionsOff.map { it.name } + if (canAddNew) listOf(NEW_SESSION) else emptyList(),
+            selected = null,
+            onSelected = { name ->
+                val index = uiState.sessions.indexOfFirst { !it.enabled && it.name == name }
+                if (index >= 0) {
+                    viewModel.updateSession(index, uiState.sessions[index].copy(enabled = true))
+                } else {
+                    viewModel.addCustomSession()
+                }
+            },
+            onDismiss = { showAddSession = false }
+        )
     }
 
-    Scaffold(
-        topBar = {
-            HomeTopBar(
-                title = "Menu Timings",
-                showBackButton = true,
-                onBackClick = { navController.popBackStack() }
+    if (showWeeklyOff) {
+        MultiOptionSheet(
+            title = "Weekly Off",
+            options = RestaurantTimings.WEEK_DAYS,
+            selected = uiState.weeklyOff,
+            onToggle = viewModel::toggleWeeklyOff,
+            onDismiss = { showWeeklyOff = false },
+            optionLabel = ::sessionLabel
+        )
+    }
+
+    BrandFormScreen(
+        heading = "Menu Timings",
+        subtitle = "Set the session times.",
+        onBack = { navController.popBackStack() },
+        action = {
+            OutlinedPill(
+                text = "Add Session",
+                icon = Icons.Rounded.Add,
+                enabled = uiState.timingsLoaded && !uiState.isBusy && (canAddNew || sessionsOff.isNotEmpty()),
+                onClick = {
+                    if (sessionsOff.isEmpty()) viewModel.addCustomSession() else showAddSession = true
+                }
             )
         },
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                uiState.errorMessage?.let {
-                    Text(text = it, color = Color.Red, modifier = Modifier.fillMaxWidth())
-                }
-                PrimaryButton(
-                    text = if (isOnboarding) "Save & Continue" else "Save",
-                    isLoading = uiState.inProgress == RestaurantTimingsAction.SAVING_TIMINGS,
-                    enabled = !uiState.isBusy && uiState.timingsLoaded,
+            BottomActionBar(error = uiState.errorMessage) {
+                BrandButton(
+                    text = if (mode == TimingsScreenMode.ADD_ITEMS) "Save and Add Items" else "Save",
                     onClick = { viewModel.saveTimings(businessId) },
-                    modifier = Modifier.fillMaxWidth()
+                    enabled = uiState.timingsLoaded,
+                    loading = uiState.inProgress == RestaurantTimingsAction.SAVING_TIMINGS,
+                    showArrow = false
                 )
-                if (isOnboarding) {
-                    TextButton(
-                        onClick = { goToOverview() },
-                        enabled = !uiState.isBusy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Skip (use default timings)", color = Color.DarkGray)
-                    }
-                }
             }
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .background(VeryLightGrey)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (!uiState.timingsLoaded) {
-                val loadError = uiState.loadError
-                if (loadError != null) {
-                    Text(loadError, color = Color.Red)
-                    TextButton(onClick = { viewModel.loadCurrentTimings(businessId) }) {
-                        Text("Retry", color = Color.Black)
-                    }
-                } else {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = appThemeColor)
-                    }
-                }
-                return@Column
+    ) {
+        if (!uiState.timingsLoaded) {
+            val loadError = uiState.loadError
+            if (loadError != null) {
+                Text(text = loadError, style = ErrorText)
+                Spacer(Modifier.height(12.dp))
+                OutlinedPill(text = "Retry", onClick = { viewModel.loadCurrentTimings(businessId) })
+            } else {
+                CircularProgressIndicator(
+                    color = BrandAmber,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(top = 80.dp)
+                )
             }
+            return@BrandFormScreen
+        }
 
-            SectionCard(
-                title = "Menu Sessions",
-                subtitle = "The restaurant is open only while a session that is on is running (India time). " +
-                    "Sessions that are on must not overlap."
-            ) {
-                uiState.sessions.forEachIndexed { index, session ->
-                    if (index > 0) HorizontalDivider()
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val canRemove = uiState.sessions.count { it.enabled } > 1
+            uiState.sessions.forEachIndexed { index, session ->
+                if (session.enabled) {
                     SessionEditor(
                         session = session,
-                        enabled = !uiState.isBusy,
                         onChange = { viewModel.updateSession(index, it) },
-                        onRemove = { viewModel.removeCustomSession(index) }
+                        onRemove = if (canRemove) {
+                            {
+                                if (session.custom) viewModel.removeCustomSession(index)
+                                else viewModel.updateSession(index, session.copy(enabled = false))
+                            }
+                        } else null
                     )
                 }
-                if (uiState.sessions.size < RestaurantTimings.MAX_SESSIONS) {
-                    TextButton(onClick = viewModel::addCustomSession, enabled = !uiState.isBusy) {
-                        Icon(
-                            Icons.Rounded.Add,
-                            contentDescription = null,
-                            tint = Color.Black,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add custom session", color = Color.Black)
-                    }
-                }
             }
-
-            SectionCard(
-                title = "Weekly Off",
-                subtitle = "Days the restaurant is closed every week."
-            ) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RestaurantTimings.WEEK_DAYS.forEach { day ->
-                        FilterChip(
-                            selected = day in uiState.weeklyOff,
-                            onClick = { viewModel.toggleWeeklyOff(day) },
-                            label = { Text(sessionLabel(day)) },
-                            enabled = !uiState.isBusy,
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = appThemeColor,
-                                selectedLabelColor = Color.White
-                            )
-                        )
-                    }
-                }
-            }
+            FormPickerField(
+                label = "Weekly Off",
+                value = RestaurantTimings.WEEK_DAYS.filter { it in uiState.weeklyOff }
+                    .joinToString(", ") { sessionLabel(it) }
+                    .ifEmpty { "None" },
+                onClick = { showWeeklyOff = true }
+            )
         }
     }
 }
 
-/** Name, on/off switch and times. Custom sessions can also be renamed and removed. */
+/** Name and times. The restaurant's own sessions can be renamed. */
 @Composable
 private fun SessionEditor(
     session: RestaurantSession,
-    enabled: Boolean,
     onChange: (RestaurantSession) -> Unit,
-    onRemove: () -> Unit
+    onRemove: (() -> Unit)?
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (session.custom) {
-                OutlinedTextField(
-                    value = session.name,
-                    onValueChange = { onChange(session.copy(name = it)) },
-                    label = { Text("Session name") },
-                    singleLine = true,
-                    enabled = enabled,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onRemove, enabled = enabled) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Remove ${session.name}")
-                }
-            } else {
-                Text(
-                    session.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
+    Column {
+        Row(
+            modifier = Modifier.height(20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (session.custom) "Session Name" else session.name,
+                style = FieldLabel,
+                modifier = Modifier.weight(1f)
+            )
+            if (onRemove != null) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Remove ${session.name}",
+                    tint = Color.Black,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onRemove)
+                        .padding(horizontal = 12.dp)
+                        .size(20.dp)
                 )
             }
-            Switch(
-                checked = session.enabled,
-                onCheckedChange = { onChange(session.copy(enabled = it)) },
-                enabled = enabled,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = appThemeColor
-                )
+        }
+        if (session.custom) {
+            FormTextField(
+                label = "",
+                value = session.name,
+                onValueChange = { onChange(session.copy(name = it)) },
+                placeholder = "Enter Session Name",
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                showLabel = false,
+                modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
             )
         }
-        TimeRangeRow(
-            open = session.open,
-            close = session.close,
-            enabled = enabled,
-            onChange = { open, close -> onChange(session.copy(open = open, close = close)) }
-        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .clip(SessionShape)
+                .border(1.dp, Color.Black, SessionShape),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TimeField("From", session.open, Modifier.weight(1f)) { onChange(session.copy(open = it)) }
+            Box(Modifier.width(1.dp).height(30.dp).background(DisabledFill))
+            TimeField("To", session.close, Modifier.weight(1f)) { onChange(session.copy(close = it)) }
+        }
     }
 }
 
+private val SessionShape = RoundedCornerShape(30.dp)
+
+/** Opens the clock when tapped. */
 @Composable
-private fun SectionCard(
-    title: String,
-    subtitle: String,
-    content: @Composable () -> Unit
+private fun TimeField(
+    label: String,
+    time: String,
+    modifier: Modifier = Modifier,
+    onTimePicked: (String) -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+    val context = LocalContext.current
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(role = Role.Button) {
+                val (h, m) = RestaurantTimings.parseHhMm(time)
+                TimePickerDialog(
+                    context,
+                    { _, hour, minute -> onTimePicked(RestaurantTimings.toHhMm(hour, minute)) },
+                    h, m, /* is24HourView = */ false
+                ).show()
+            }
+            .padding(start = 25.dp),
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
-            content()
-        }
+        Text(text = label, style = PickerCaption)
+        Text(text = RestaurantTimings.displayTime(time), style = FieldText, maxLines = 1)
     }
 }
 
@@ -314,13 +323,13 @@ class PreviewIRestaurantTimingsViewModel : IRestaurantTimingsViewModel {
     override fun clearMessages() {}
 }
 
-@Preview
+@Preview(widthDp = 412, heightDp = 915)
 @Composable
 fun PreviewRestaurantTimingsScreen() {
     RestaurantTimingsScreen(
         navController = rememberNavController(),
         viewModel = PreviewIRestaurantTimingsViewModel(),
         businessId = "6b160f5a1745705fd68f68b7",
-        mode = TimingsScreenMode.EDIT
+        mode = TimingsScreenMode.ADD_ITEMS
     )
 }

@@ -19,7 +19,7 @@ fun BusinessListItem.toRestaurant(): Restaurant? {
     return Restaurant(
         id = this.id ?: "",
         name = this.name.orEmpty(),
-        location = this.address?.line1.orEmpty(),
+        location = this.address?.fullAddress().orEmpty(),
         rating = 4.0f,
         status = status,
         //imageUrl = this.images?.firstOrNull()?.name,

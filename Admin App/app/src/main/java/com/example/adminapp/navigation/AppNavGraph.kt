@@ -1,16 +1,27 @@
 package com.example.adminapp.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navigation
+import com.example.adminapp.components.SystemBarStyle
+import com.example.adminapp.components.SystemBars
 import com.example.adminapp.ui.screens.AdminScreen
 import com.example.adminapp.ui.screens.FacilitiesAndAmenitiesScreen
 import com.example.adminapp.ui.screens.HomeScreen
@@ -23,6 +34,7 @@ import com.example.adminapp.ui.screens.MenuQualityCheckScreen
 import com.example.adminapp.ui.screens.OverViewScreen
 import com.example.adminapp.ui.screens.OwnerDetailsScreen
 import com.example.adminapp.ui.screens.RestaurantDetailsScreen
+import com.example.adminapp.utils.Session
 import com.example.adminapp.utils.enums.MenuScreenMode
 import com.example.adminapp.utils.enums.OverviewSource
 import com.example.adminapp.viewmodel.FacilitiesViewModel
@@ -41,15 +53,81 @@ import com.example.adminapp.ui.screens.CreateManagerScreen
 import com.example.adminapp.viewmodel.AdminViewModel
 import com.example.adminapp.viewmodel.CreateAdminViewModel
 import com.example.adminapp.viewmodel.CreateManagerViewModel
+import com.example.adminapp.ui.screens.ProofreadMenuScreen
 import com.example.adminapp.ui.screens.RestaurantTimingsScreen
 import com.example.adminapp.utils.enums.TimingsScreenMode
 import com.example.adminapp.viewmodel.RestaurantTimingsViewModel
 
+/** System bar padding for the screens. Read inside each screen, so a change never rebuilds the graph. */
+val LocalScreenPadding = compositionLocalOf { PaddingValues() }
+
+/** Redesigned screens: they fill the screen and handle the system bars themselves. */
+private val fullScreenRoutes = setOf(
+    Screen.Login.route,
+    Screen.RestaurantDetails.route,
+    Screen.MapPicker.route,
+    Screen.OwnerDetails.route,
+    Screen.LicenceUpload.route,
+    Screen.FacilitiesAmenities.route,
+    Screen.Home.route,
+    Screen.Overview.route,
+    Screen.MenuHome.route,
+    Screen.RestaurantTimings.route,
+    Screen.MenuDetails.route,
+    Screen.ProofreadMenu.route
+)
+
+/** Every screen not in [fullScreenRoutes] uses this, to keep clear of the system bars. */
+private fun NavGraphBuilder.paddedComposable(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit
+) = composable(route, arguments) { entry ->
+    val screenPadding = LocalScreenPadding.current
+    Box(
+        modifier = Modifier
+            .padding(screenPadding)
+            // Stops the screen's own Scaffold and top bar from adding the same space again.
+            .consumeWindowInsets(screenPadding)
+    ) {
+        content(entry)
+    }
+}
+
+/** Name of a restaurant in Home's lists. */
 @Composable
-fun AppNavGraph(navController: NavHostController) {
+private fun NavHostController.restaurantName(businessId: String): String {
+    val homeEntry = remember(this) { getBackStackEntry("mainRoot") }
+    val state by hiltViewModel<HomeViewModel>(homeEntry).uiState.collectAsState()
+    return (state.approved + state.onboarded).firstOrNull { it.id == businessId }?.name.orEmpty()
+}
+
+@Composable
+fun AppNavGraph(
+    navController: NavHostController,
+    startDestination: String
+) {
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentEntry?.destination?.route
+    if (currentRoute != null) {
+        SystemBars(
+            if (currentRoute in fullScreenRoutes) SystemBarStyle.FULL_SCREEN else SystemBarStyle.CLASSIC
+        )
+    }
+
+    LaunchedEffect(navController) {
+        Session.expired.collect {
+            if (navController.currentDestination?.route != Screen.Login.route) {
+                navController.navigate(Screen.Login.route) {
+                    popUpTo(navController.graph.id) { inclusive = true }
+                }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
-        startDestination = Screen.Login.route
+        startDestination = startDestination
     ) {
         // LOGIN
         composable(Screen.Login.route) {
@@ -118,7 +196,7 @@ fun AppNavGraph(navController: NavHostController) {
                 )
             }
 
-            composable(
+            paddedComposable(
                 route = Screen.MenuQualityCheck.route,
                 arguments = listOf(navArgument("businessId") { type = NavType.StringType })
             ) { backStackEntry ->
@@ -159,7 +237,7 @@ fun AppNavGraph(navController: NavHostController) {
                    // homeViewModel = homeViewModel // Optional if needed
                 )
             }
-            // Menu sessions + weekly off: a create-restaurant step, and an edit screen from Profile.
+            // Menu sessions + weekly off: the first step of adding a menu, and an edit screen.
             composable(
                 route = Screen.RestaurantTimings.route,
                 arguments = listOf(
@@ -169,7 +247,7 @@ fun AppNavGraph(navController: NavHostController) {
             ) { backStackEntry ->
                 val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
                 val mode = TimingsScreenMode.valueOf(
-                    backStackEntry.arguments?.getString("mode") ?: TimingsScreenMode.ONBOARDING.name
+                    backStackEntry.arguments?.getString("mode") ?: TimingsScreenMode.EDIT.name
                 )
                 val viewModel: RestaurantTimingsViewModel = hiltViewModel()
 
@@ -240,7 +318,27 @@ fun AppNavGraph(navController: NavHostController) {
             val viewModel: MenuHomeViewModel = hiltViewModel()
             val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
             val isOnboarded = backStackEntry.arguments?.getBoolean("onboarded") ?: false
-            MenuHomeScreen(navController, viewModel, businessId, isOnboarded)
+            MenuHomeScreen(
+                navController = navController,
+                viewModel = viewModel,
+                businessId = businessId,
+                restaurantName = navController.restaurantName(businessId),
+                isOnboarded = isOnboarded
+            )
+        }
+
+        composable(
+            route = Screen.ProofreadMenu.route,
+            arguments = listOf(navArgument("businessId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val viewModel: MenuHomeViewModel = hiltViewModel()
+            val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
+            ProofreadMenuScreen(
+                navController = navController,
+                viewModel = viewModel,
+                businessId = businessId,
+                restaurantName = navController.restaurantName(businessId)
+            )
         }
 
         composable(
@@ -259,30 +357,36 @@ fun AppNavGraph(navController: NavHostController) {
             val mode = MenuScreenMode.valueOf(backStackEntry.arguments?.getString("mode")!!)
             val menuItemId = backStackEntry.arguments?.getString("menuItemId")
 
-            val sharedMenuHomeViewModel: MenuHomeViewModel =
-                hiltViewModel(navController.previousBackStackEntry!!)
+            // The menu this item was opened from.
+            val menuEntry = remember(backStackEntry) {
+                navController.getBackStackEntry(
+                    if (mode == MenuScreenMode.PROOFREAD) Screen.ProofreadMenu.route
+                    else Screen.MenuHome.route
+                )
+            }
+            val menuViewModel: MenuHomeViewModel = hiltViewModel(menuEntry)
             val menuDetailsViewModel: MenuDetailsViewModel = hiltViewModel()
 
             MenuDetailsScreen(
                 navController = navController,
                 viewModel = menuDetailsViewModel,
+                menuViewModel = menuViewModel,
                 businessId = businessId,
                 mode = mode,
-                menuItemId = menuItemId,
-                allMenuItems = sharedMenuHomeViewModel.uiState.value.menuItems
+                menuItemId = menuItemId
             )
         }
 
-        composable(Screen.Admin.route) {
+        paddedComposable(Screen.Admin.route) {
             val viewModel: AdminViewModel = hiltViewModel()
             AdminScreen(navController, viewModel)
         }
 
-        composable(Screen.AdminCreate.route) {
+        paddedComposable(Screen.AdminCreate.route) {
             val viewModel: CreateAdminViewModel = hiltViewModel()
             CreateAdminScreen(navController, viewModel)
         }
-        composable(
+        paddedComposable(
             route = Screen.ManagerCreate.route,
             arguments = listOf(navArgument("businessId") { type = NavType.StringType })
         ) { backStackEntry ->

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Select Location pin: 48 x 62, black with a white edge and an amber centre. The tip is at (24, 58). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="62dp"
+    android:viewportWidth="48"
+    android:viewportHeight="62">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M24,58C24,58 5,38 5,23A19,19 0 1,1 43,23C43,38 24,58 24,58Z"
+        android:strokeWidth="2.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="@color/brand_amber"
+        android:pathData="M15,23a9,9 0 1,1 18,0a9,9 0 1,1 -18,0Z" />
+</vector>

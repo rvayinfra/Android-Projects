@@ -29,20 +29,7 @@ class FacilitiesViewModel @Inject constructor(
         viewModelScope.launch {
             val state = facilitiesUiState.value
 
-            val missingFields = mutableListOf<String>()
-            if (state.seatingCapacity.isNullOrEmpty()) missingFields.add("Seating Capacity")
-            if (state.restaurantCleanliness.isNullOrEmpty()) missingFields.add("Restaurant Cleanliness")
-            if (state.carParkingCapacity.isNullOrEmpty()) missingFields.add("Car Parking Capacity")
-            if (state.restroomCleanliness.isNullOrEmpty()) missingFields.add("Restroom Cleanliness")
-            if (state.restaurantAmbiance.isNullOrEmpty()) missingFields.add("Restaurant Ambiance")
-
-            if (missingFields.isNotEmpty()) {
-                val message = "Please select: ${missingFields.joinToString(", ")}"
-                facilitiesUiState.update {
-                    it.copy(errorMessage = message)
-                }
-                return@launch
-            }
+            if (!state.canSubmit || state.isLoading) return@launch
 
             facilitiesUiState.update { it.copy(isLoading = true, errorMessage = null, isSuccess = false) }
             val approvalData = ApprovalData().apply {

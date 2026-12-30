@@ -7,11 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.adminapp.repository.SecureRepository
 import com.example.adminapp.ui.state.HomeUiState
+import com.example.adminapp.utils.ReviewStore
 import com.example.adminapp.utils.SharedPrefManager
+import com.example.adminapp.utils.enums.HomeTab
 import com.example.adminapp.utils.enums.RestaurantStatus
 import com.example.adminapp.utils.extensions.failureMessage
+import com.example.adminapp.utils.extensions.toMenuItems
 import com.example.adminapp.utils.extensions.toRestaurant
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,11 +29,15 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: SecureRepository,
+    private val reviewStore: ReviewStore,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel(), IHomeViewModel {
 
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true, isMasterDataLoaded = false))
     override val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    /** Restaurants whose menu is being loaded for the item count. */
+    private val loadingMenus = mutableSetOf<String>()
 
     override val availableRegions: List<String>
         get() = _uiState.value.availableRegions
@@ -38,6 +46,9 @@ class HomeViewModel @Inject constructor(
         get() = _uiState.value.selectedRegion
 
     init {
+        viewModelScope.launch {
+            reviewStore.reviews.collect { reviews -> _uiState.update { it.copy(reviews = reviews) } }
+        }
         val savedRegion = savedStateHandle.get<String>("selectedRegion")
         savedRegion?.let {
             _uiState.update { it.copy(selectedRegion = it.selectedRegion) }
@@ -119,6 +130,10 @@ class HomeViewModel @Inject constructor(
 
                     val mappedRestaurants = businessItems.mapNotNull { it.toRestaurant() }
 
+                    // An onboarded restaurant's review is over.
+                    mappedRestaurants.filter { r -> r.status == RestaurantStatus.ONBOARDED }
+                        .forEach { r -> r.id?.let(reviewStore::remove) }
+
                     _uiState.update {
                         it.copy(
                             approved = mappedRestaurants.filter { r -> r.status == RestaurantStatus.APPROVED },
@@ -128,6 +143,8 @@ class HomeViewModel @Inject constructor(
                             error = null
                         )
                     }
+                    // Refresh the item counts already on screen.
+                    _uiState.value.menuItemIds.keys.forEach(::loadMenuItemIds)
                 } else {
                     _uiState.update {
                         it.copy(isLoading = false, error = "Error: ${response.code()}")
@@ -142,14 +159,33 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    override fun loadMenuItemIds(businessId: String) {
+        if (!loadingMenus.add(businessId)) return
+        viewModelScope.launch {
+            try {
+                val response = repository.getMenuList(businessId)
+                val ids = response.body()?.takeIf { response.isSuccessful }?.toMenuItems()?.map { it.id }
+                if (ids != null) {
+                    _uiState.update { it.copy(menuItemIds = it.menuItemIds + (businessId to ids)) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The card just shows no count.
+            } finally {
+                loadingMenus -= businessId
+            }
+        }
+    }
+
     override fun onRegionSelected(region: String) {
         savedStateHandle["selectedRegion"] = region
         _uiState.update { it.copy(selectedRegion = region) }
         loadBusinesses(region, "RESTRAUNT")
     }
 
-    override fun onTabSelected(index: Int) {
-        _uiState.update { it.copy(selectedTabIndex = index) }
+    override fun onTabSelected(tab: HomeTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
     }
 
     override fun onBottomNavSelected(index: Int) {
@@ -202,6 +238,7 @@ class HomeViewModel @Inject constructor(
             try {
                 val response = repository.deleteBusiness(businessId)
                 if (response.isSuccessful) {
+                    reviewStore.remove(businessId)
                     _uiState.update { state ->
                         state.copy(
                             approved = state.approved.filterNot { it.id == businessId },
@@ -231,10 +268,13 @@ interface IHomeViewModel {
     val selectedRegion: String
     fun onRegionSelected(region: String)
     fun loadBusinesses(region: String = "", type: String = "")
-    fun onTabSelected(index: Int)
+    fun onTabSelected(tab: HomeTab)
     fun onBottomNavSelected(index: Int)
     fun downloadAndCacheBusinessImage(businessId: String, imageId: String?,  context: Context)
     fun loadMasterDataIfNeeded()
+
+    /** For the item count on a card. */
+    fun loadMenuItemIds(businessId: String)
     fun onSearchQueryChanged(query: String)
     fun deleteRestaurant(businessId: String, onSuccess: (String) -> Unit, onError: (String) -> Unit)
 }
