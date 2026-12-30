@@ -19,6 +19,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.restaurantapp.components.HomeTopBar
 import com.example.restaurantapp.utils.Constants
+import com.example.restaurantapp.utils.Session
 import com.example.restaurantapp.utils.SharedPrefManager
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
@@ -68,6 +69,7 @@ fun MainScaffold(
 
                 DrawerItem("Logout") {
                     scope.launch { drawerState.close() }
+                    Session.logout()
                     navController.navigate(Screen.Login.route) {
                         popUpTo("mainRoot") { inclusive = true }
                     }

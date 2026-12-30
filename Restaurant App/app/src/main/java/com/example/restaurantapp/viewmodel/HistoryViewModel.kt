@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -34,7 +35,7 @@ class HistoryViewModel @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     fun loadHistory(selection: HistorySelection) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isLoading = true, error = null) }
 
             val (fromDate, toDate) = when (selection) {
 
@@ -63,7 +64,14 @@ class HistoryViewModel @Inject constructor(
                 )
             )
 
-            val response = repository.getOrderSummary(request)
+            val response = try {
+                repository.getOrderSummary(request)
+            } catch (e: IOException) {
+                _uiState.update {
+                    it.copy(isLoading = false, error = e.message ?: "Failed to load history")
+                }
+                return@launch
+            }
 
             if (response.isSuccessful) {
                 _uiState.update {

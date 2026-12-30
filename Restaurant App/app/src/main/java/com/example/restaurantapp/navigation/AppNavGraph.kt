@@ -20,6 +20,7 @@ import com.example.restaurantapp.ui.screens.BillingScreen
 import com.example.restaurantapp.ui.screens.ProfileScreen
 import com.example.restaurantapp.ui.screens.RestaurantTimingsScreen
 import com.example.restaurantapp.viewmodel.RestaurantTimingsViewModel
+import com.example.restaurantapp.utils.Session
 import com.example.restaurantapp.utils.enums.MenuScreenMode
 import com.example.restaurantapp.viewmodel.HomeViewModel
 import com.example.restaurantapp.viewmodel.LoginViewModel
@@ -30,6 +31,16 @@ import com.example.restaurantapp.viewmodel.ProfileViewModel
 
 @Composable
 fun AppNavGraph(navController: NavHostController) {
+
+    LaunchedEffect(navController) {
+        Session.expired.collect {
+            if (navController.currentDestination?.route != Screen.Login.route) {
+                navController.navigate(Screen.Login.route) {
+                    popUpTo(navController.graph.id) { inclusive = true }
+                }
+            }
+        }
+    }
 
     NavHost(
         navController = navController,

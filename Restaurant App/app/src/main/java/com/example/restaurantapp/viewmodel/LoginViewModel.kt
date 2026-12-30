@@ -1,6 +1,5 @@
 package com.example.restaurantapp.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.restaurantapp.di.NoInternetException
@@ -10,6 +9,7 @@ import com.example.restaurantapp.model.response.LogInResponse
 import com.example.restaurantapp.repository.AuthRepository
 import com.example.restaurantapp.ui.state.LoginUIState
 import com.example.restaurantapp.utils.Constants
+import com.example.restaurantapp.utils.CredentialStore
 import com.example.restaurantapp.utils.SharedPrefManager
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -67,11 +67,11 @@ class LoginViewModel @Inject constructor(
                 }
 
                 val response = apiRepository.login(loginRequest)
-                Log.d("Login Response", "login response "+ response.body())
                 if (response.isSuccessful) {
                     val loginResponse = response.body()?.loginResponse
                     if (!loginResponse?.token.isNullOrEmpty()) {
                         SharedPrefManager.setStringPreference(Constants.ACCESS_TOKEN, loginResponse!!.token)
+                        loginRequest.loginRequest?.let(CredentialStore::save)
                         updateLoginState { it.copy(isLoading = false, isLoggedIn = true) }
                     } else {
                         updateLoginState {
