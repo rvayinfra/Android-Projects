@@ -4,15 +4,19 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.restaurantapp.model.response.OrderStatusUpdateResponse
 import com.example.restaurantapp.model.response.OrdersListItem
 import com.example.restaurantapp.repository.SecureRepository
 import com.example.restaurantapp.ui.state.HomeUiState
 import com.example.restaurantapp.utils.Constants.BUSINESS_ID
 import com.example.restaurantapp.utils.Constants.LAST_ORDER_CREATED_TIME
+import com.example.restaurantapp.utils.OrderEta
+import com.example.restaurantapp.utils.OrderFormat
 import com.example.restaurantapp.utils.SharedPrefManager
 import com.example.restaurantapp.utils.SharedPrefManager.Companion.getStringPreference
 import com.example.restaurantapp.utils.SharedPrefManager.Companion.setStringPreference
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +25,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import retrofit2.Response
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -66,10 +72,19 @@ class HomeViewModel @Inject constructor(
                 SharedPrefManager.setStringPreference(BUSINESS_ID, businessId)
 
                 _uiState.update {
-                    it.copy(isLoading = false, isMasterDataLoaded = true)
+                    it.copy(
+                        isLoading = false,
+                        // Without a business id, the next refresh has to load it again.
+                        isMasterDataLoaded = businessId != null,
+                        businessId = businessId,
+                        error = if (businessId == null) "Couldn't load your restaurant. Pull down to try again." else null
+                    )
                 }
 
-                fetchOrders(businessId)
+                if (businessId != null) {
+                    fetchRestaurantName(businessId)
+                    fetchOrders(businessId)
+                }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -77,6 +92,18 @@ class HomeViewModel @Inject constructor(
                         error = e.message ?: "Unexpected error"
                     )
                 }
+            }
+        }
+    }
+
+    private fun fetchRestaurantName(businessId: String) {
+        viewModelScope.launch {
+            try {
+                val name = repository.getBusinessDetails(businessId)
+                    .body()?.businessResponse?.business?.name
+                if (name != null) _uiState.update { it.copy(restaurantName = name) }
+            } catch (_: Exception) {
+                // The header uses the name from the orders instead.
             }
         }
     }
@@ -115,10 +142,9 @@ class HomeViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             orders = orders,
-                            filteredOrders = filterOrders(orders, it.selectedStatusRoute),
                             ordersLoading = false,
                             ordersLoadedOnce = true
-                        )
+                        ).refiltered()
                     }
                 } else {
                     _uiState.update {
@@ -137,44 +163,72 @@ class HomeViewModel @Inject constructor(
     }
 
     override fun onExpandCollapse(orderId: String) {
+        _uiState.update { it.expand(if (it.expandedOrderId == orderId) null else orderId) }
+    }
+
+    override fun onAcceptOrder(orderId: String) =
+        changeStatus(orderId, "ACCEPTED", "Couldn't accept the order. Try again.") {
+            repository.acceptOrder(orderId)
+        }
+
+    override fun onPrepareOrder(orderId: String) =
+        changeStatus(orderId, "PREPARED", "Couldn't mark the order as ready. Try again.") {
+            repository.prepareOrder(orderId)
+        }
+
+    private fun changeStatus(
+        orderId: String,
+        newStatus: String,
+        failureMessage: String,
+        call: suspend () -> Response<OrderStatusUpdateResponse>
+    ) {
+        if (_uiState.value.updatingOrderId != null) return
+        _uiState.update { it.copy(updatingOrderId = orderId) }
+
+        viewModelScope.launch {
+            val succeeded = try {
+                call().isSuccessful
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (succeeded) updateOrderStatus(orderId, newStatus)
+            _uiState.update {
+                it.copy(
+                    updatingOrderId = null,
+                    message = if (succeeded) it.message else failureMessage
+                )
+            }
+        }
+    }
+
+    override fun onRejectOrder(orderId: String) {
+        // TODO: call the reject API once the backend has one.
+        _uiState.update { it.copy(message = "Rejecting orders isn't available yet.") }
+    }
+
+    override fun onMessageShown() {
+        _uiState.update { it.copy(message = null) }
+    }
+
+    override fun onSearchChange(query: String) {
         _uiState.update { state ->
-            state.copy(
-                expandedOrderId = if (state.expandedOrderId == orderId) null else orderId
+            val searched = state.copy(searchQuery = query).refiltered()
+            // The order being looked for opens by itself.
+            searched.expand(
+                if (query.isBlank()) null else searched.filteredOrders.singleOrNull()?.orderId
             )
         }
     }
 
-    override fun onAcceptOrder(orderId: String) {
-        viewModelScope.launch {
-            try {
-                val response = repository.acceptOrder(orderId)
-
-                if (response.isSuccessful) {
-                    updateOrderStatus(orderId, "ACCEPTED")
-                }
-            } catch (e: Exception) {
-                // handle error
-            }
-        }
-    }
-
-    override fun onPrepareOrder(orderId: String) {
-        viewModelScope.launch {
-            try {
-                val response = repository.prepareOrder(orderId)
-
-                if (response.isSuccessful) {
-                    updateOrderStatus(orderId, "PREPARED")
-                }
-            } catch (e: Exception) {
-                // handle error
-            }
-        }
-    }
-
-    override fun onCompleteClick(orderId: String) {
+    override fun onOtpChange(otp: String) {
         _uiState.update {
-            it.copy(showOtpDialog = true, otpOrderId = orderId)
+            it.copy(
+                otp = otp.filter { char -> char in '0'..'9' }.take(OTP_LENGTH),
+                otpError = null,
+                isOtpWrong = false
+            )
         }
     }
 
@@ -189,51 +243,65 @@ class HomeViewModel @Inject constructor(
 
         _uiState.update { state ->
             val updatedOrders = state.orders.map { order ->
-                if (order.orderId == orderId) order.copy(orderStatus = newStatus)
-                else order
+                if (order.orderId != orderId) order
+                else if (newStatus != "COMPLETED") order.copy(orderStatus = newStatus)
+                else order.copy(
+                    orderStatus = newStatus,
+                    completedDateTime = order.completedDateTime ?: System.currentTimeMillis()
+                )
             }
 
-            state.copy(
-                orders = updatedOrders,
-                filteredOrders = filterOrders(updatedOrders, state.selectedStatusRoute)
-            )
+            state.copy(orders = updatedOrders).refiltered()
         }
     }
 
-    override fun onVerifyOtpAndComplete(otp: String) {
-        val orderId = _uiState.value.otpOrderId ?: return
+    override fun onCompleteOrder(orderId: String) {
+        val state = _uiState.value
+        if (state.updatingOrderId != null || state.otp.length != OTP_LENGTH) return
+        val otp = state.otp
+        _uiState.update { it.copy(updatingOrderId = orderId, otpError = null, isOtpWrong = false) }
 
         viewModelScope.launch {
             try {
-                _uiState.update { it.copy(otpError = null) }
-
                 val verifyRes = repository.verifyOrder(orderId, otp)
-
                 if (!verifyRes.isSuccessful) {
-                    _uiState.update { it.copy(otpError = "Invalid OTP. Please try again.") }
+                    if (verifyRes.code() >= 500) {
+                        showOtpError(orderId, "Couldn't check the OTP. Try again.", wrongOtp = false)
+                    } else {
+                        showOtpError(orderId, "Wrong OTP. Check with the customer.", wrongOtp = true)
+                    }
                     return@launch
                 }
 
-                val compRes = repository.completeOrder(orderId)
-
-                if (compRes.isSuccessful) {
+                if (repository.completeOrder(orderId).isSuccessful) {
                     updateOrderStatus(orderId, "COMPLETED")
-                    _uiState.update { it.copy(showOtpDialog = false, otpOrderId = null) }
+                    _uiState.update {
+                        it.copy(searchQuery = "", message = "Order completed").refiltered().expand(null)
+                    }
+                } else {
+                    showOtpError(orderId, "Couldn't complete the order. Try again.", wrongOtp = false)
                 }
-
-            } catch (e: Exception) {
-                _uiState.update { it.copy(otpError = e.message ?: "OTP verification failed") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showOtpError(orderId, "Couldn't complete the order. Try again.", wrongOtp = false)
+            } finally {
+                _uiState.update { it.copy(updatingOrderId = null) }
             }
+        }
+    }
+
+    /** Ignored when the user has moved on to another order. */
+    private fun showOtpError(orderId: String, error: String, wrongOtp: Boolean) {
+        _uiState.update {
+            if (it.expandedOrderId == orderId) it.copy(otpError = error, isOtpWrong = wrongOtp) else it
         }
     }
 
     override fun onFilterStatusChange(statusRoute: String) {
-        val allOrders = _uiState.value.orders
         _uiState.update {
-            it.copy(
-                selectedStatusRoute = statusRoute,
-                filteredOrders = filterOrders(allOrders, statusRoute)
-            )
+            if (it.selectedStatusRoute == statusRoute) it
+            else it.copy(selectedStatusRoute = statusRoute, searchQuery = "").refiltered().expand(null)
         }
     }
 
@@ -288,10 +356,7 @@ class HomeViewModel @Inject constructor(
 
             val updatedList = state.orders + onlyNewOnes
 
-            state.copy(
-                orders = updatedList,
-                filteredOrders = filterOrders(updatedList, state.selectedStatusRoute)
-            )
+            state.copy(orders = updatedList).refiltered()
         }
     }
 
@@ -301,18 +366,27 @@ class HomeViewModel @Inject constructor(
             .maxOrNull()
     }
 
-    override fun closeOtpDialog() {
-        _uiState.update { it.copy(showOtpDialog = false, otpOrderId = null, otpError = null) }
-    }
-    private fun filterOrders(orders: List<OrdersListItem>, route: String): List<OrdersListItem> {
-        return when (route) {
-            "order_list" -> orders.filter { it.orderStatus.equals("CREATED", ignoreCase = true) }
-            "in_process" -> orders.filter { it.orderStatus.equals("ACCEPTED", ignoreCase = true) }
-            "ready" -> orders.filter { it.orderStatus.equals("PREPARED", ignoreCase = true) }
-            "completed" -> orders.filter { it.orderStatus.equals("COMPLETED", ignoreCase = true) }
-            else -> orders
+    /** Opens a card (null closes it) and forgets the OTP typed on the previous one. */
+    private fun HomeUiState.expand(orderId: String?): HomeUiState =
+        if (orderId == expandedOrderId) this
+        else copy(expandedOrderId = orderId, otp = "", otpError = null, isOtpWrong = false)
+
+    /** Updates the list on screen after the orders, the tab or the search changed. */
+    private fun HomeUiState.refiltered(): HomeUiState = copy(
+        filteredOrders = when (selectedStatusRoute) {
+            "ready" -> orders.withStatus("PREPARED").filter {
+                searchQuery.isBlank() ||
+                    it.orderId.orEmpty().contains(searchQuery.trim(), ignoreCase = true)
+            }
+            "in_process" -> orders.withStatus("ACCEPTED")
+            "completed" -> orders.withStatus("COMPLETED")
+                .sortedByDescending { OrderFormat.completedMillis(it) ?: 0L }
+            else -> orders.withStatus("CREATED")
         }
-    }
+    )
+
+    private fun List<OrdersListItem>.withStatus(status: String) =
+        filter { it.orderStatus.equals(status, ignoreCase = true) }
 
     private fun startEtaPolling(orderId: String) {
         if (etaJobs.containsKey(orderId)) return  // Already polling
@@ -331,38 +405,6 @@ class HomeViewModel @Inject constructor(
         etaJobs[orderId] = job
     }
 
-    /*private fun startEtaPolling(orderId: String) {
-        if (etaJobs.containsKey(orderId)) return  // Already polling
-
-        val job = viewModelScope.launch {
-            while (isActive) {
-                delay(10000)
-
-                try {
-                    val response = repository.fetchETA(orderId)
-
-                    if (response.isSuccessful) {
-                        val etaValue = response.body()
-                            ?.orderResponse
-                            ?.order
-                            ?.eta
-                            ?.toString()
-                            ?.toDoubleOrNull()
-                        Log.d("ETA value ", "ETA value response "+ etaValue + "....."+ response.body()?.orderResponse?.order?.eta)
-                        if (etaValue != null) {
-                            val roundedEta = String.format("%.1f", etaValue).toDouble()
-                            updateEta(orderId, roundedEta)
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.d("Error","error "+e.message)
-                }
-            }
-        }
-
-        etaJobs[orderId] = job
-    }*/
-
     private suspend fun fetchAndUpdateEta(orderId: String) {
         try {
             val response = repository.fetchETA(orderId)
@@ -376,8 +418,7 @@ class HomeViewModel @Inject constructor(
                     ?.toDoubleOrNull()
 
                 if (etaValue != null) {
-                    val roundedEta = String.format("%.1f", etaValue).toDouble()
-                    updateEta(orderId, roundedEta)
+                    updateEta(orderId, etaValue)
                 }
             }
         } catch (e: Exception) {
@@ -388,10 +429,11 @@ class HomeViewModel @Inject constructor(
 
     private fun updateEta(orderId: String, eta: Double) {
         _uiState.update { state ->
-            val newMap = state.etaMap.toMutableMap()
-            newMap[orderId] = eta
-
-            state.copy(etaMap = newMap)
+            val arrival = OrderEta(
+                minutes = eta.roundToInt(),
+                arrivesAt = System.currentTimeMillis() + (eta * 60_000).toLong()
+            )
+            state.copy(etaMap = state.etaMap + (orderId to arrival))
         }
     }
     private fun stopEtaPolling(orderId: String) {
@@ -414,6 +456,8 @@ class HomeViewModel @Inject constructor(
     }
 }
 
+private const val OTP_LENGTH = 4
+
 interface IHomeViewModel {
     val uiState: StateFlow<HomeUiState>
 
@@ -424,9 +468,11 @@ interface IHomeViewModel {
     fun onFilterStatusChange(statusRoute: String)
     fun onAcceptOrder(orderId: String)
     fun onPrepareOrder(orderId: String)
-    fun onCompleteClick(orderId: String)
-    fun onVerifyOtpAndComplete(otp: String)
-    fun closeOtpDialog()
+    fun onRejectOrder(orderId: String)
+    fun onSearchChange(query: String)
+    fun onOtpChange(otp: String)
+    fun onCompleteOrder(orderId: String)
+    fun onMessageShown()
     fun startPollingNewOrders(businessId: String?)
     fun stopAllEtaPolling()
     fun stopPollingNewOrders()

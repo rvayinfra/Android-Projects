@@ -22,6 +22,9 @@ data class ItemsItem(
 	@field:SerializedName("name")
 	val name: String? = null,
 
+	@field:SerializedName("ishalfPlate")
+	val isHalfPlate: Boolean? = null,
+
 	@field:SerializedName("id")
 	val id: String? = null
 )
@@ -66,6 +69,10 @@ data class OrdersListItem(
 
 	@field:SerializedName("customerName")
 	val customerName: String? = null,
+
+	/** Not sent by the backend yet; the Call button works once it is. */
+	@field:SerializedName("customerMobileNo")
+	val customerMobileNo: String? = null,
 
 	@field:SerializedName("verificationCode")
 	val verificationCode: Int? = null,

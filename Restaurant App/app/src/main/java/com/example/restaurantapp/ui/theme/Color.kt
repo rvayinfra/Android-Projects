@@ -11,3 +11,10 @@ val PurpleGrey40 = Color(0xFF625b71)
 val Pink40 = Color(0xFF7D5260)
 val appThemeColor = Color(0xFFFFD54F)
 val VeryLightGrey = Color(0xFFF5F5F5)
+
+/** Colours from the design specs, same as the Admin App. */
+val BrandAmber = Color(0xFFFFA900)
+val PlaceholderGrey = Color(0xFF6B6B6B)
+val SecondaryTextGrey = Color(0xFF444444)
+val DisabledFill = Color(0xFFD9D9D9)
+val ErrorRed = Color(0xFFC62828)

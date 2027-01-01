@@ -1,6 +1,7 @@
 package com.example.restaurantapp.ui.state
 
 import com.example.restaurantapp.model.response.OrdersListItem
+import com.example.restaurantapp.utils.OrderEta
 
 /*data class HomeUiState(
     val isLoading: Boolean = false,
@@ -25,6 +26,7 @@ data class HomeUiState(
     val isMasterDataLoaded: Boolean = false,
     val error: String? = null,
     val businessId: String? = null,
+    val restaurantName: String = "",
     val orders: List<OrdersListItem> = emptyList(),
     val filteredOrders: List<OrdersListItem> = emptyList(),
 
@@ -34,11 +36,22 @@ data class HomeUiState(
     val expandedOrderId: String? = null,
 
     val selectedStatusRoute: String = "order_list",
-    val showOtpDialog: Boolean = false,
-    val otpOrderId: String? = null,
+
+    /** "Enter Order Number" on the Ready tab. */
+    val searchQuery: String = "",
+
+    /** OTP typed on the expanded Ready card. */
+    val otp: String = "",
     val otpError: String? = null,
+    val isOtpWrong: Boolean = false,
+
+    /** Order whose accept / ready / complete call is running. */
+    val updatingOrderId: String? = null,
+
+    /** One-time message for a toast. */
+    val message: String? = null,
 
     val ordersLoadedOnce: Boolean = false,
 
-    val etaMap: Map<String, Double> = emptyMap()
+    val etaMap: Map<String, OrderEta> = emptyMap()
 )

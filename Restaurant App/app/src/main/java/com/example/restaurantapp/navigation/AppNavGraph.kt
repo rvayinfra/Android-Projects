@@ -1,11 +1,19 @@
 package com.example.restaurantapp.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -28,6 +36,19 @@ import com.example.restaurantapp.viewmodel.MenuDetailsViewModel
 import com.example.restaurantapp.viewmodel.MenuHomeViewModel
 import com.example.restaurantapp.viewmodel.ProfileViewModel
 
+/** Space taken by the system bars, from MainActivity. */
+val LocalScreenPadding = compositionLocalOf { PaddingValues() }
+
+/** A screen that stays clear of the system bars. */
+private fun NavGraphBuilder.paddedComposable(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit
+) = composable(route, arguments) { entry ->
+    Box(modifier = Modifier.padding(LocalScreenPadding.current)) {
+        content(entry)
+    }
+}
 
 @Composable
 fun AppNavGraph(navController: NavHostController) {
@@ -47,7 +68,7 @@ fun AppNavGraph(navController: NavHostController) {
         startDestination = Screen.Login.route
     ) {
 
-        composable(Screen.Login.route) {
+        paddedComposable(Screen.Login.route) {
             val viewModel: LoginViewModel = hiltViewModel()
             LoginScreen(
                 onLoginSuccess = {
@@ -64,13 +85,12 @@ fun AppNavGraph(navController: NavHostController) {
             startDestination = Screen.Home.route,
             route = "mainRoot"
         ) {
+            // Fills the screen behind the system bars, with its own header and bottom menu.
             composable(Screen.Home.route) {
-                MainScaffold(navController) {
-                    HomeScreen(navController)
-                }
+                HomeScreen(navController)
             }
 
-            composable(Screen.MenuHome.route) { backStackEntry ->
+            paddedComposable(Screen.MenuHome.route) { backStackEntry ->
                 val viewModel: MenuHomeViewModel = hiltViewModel()
                 val businessId = backStackEntry.arguments?.getString("businessId") ?: ""
                 val readOnly = backStackEntry.arguments?.getBoolean("readonly") ?: false
@@ -80,7 +100,7 @@ fun AppNavGraph(navController: NavHostController) {
                 }
             }
 
-            composable(
+            paddedComposable(
                 route = Screen.MenuDetails.route,
                 arguments = listOf(
                     navArgument("businessId") { type = NavType.StringType },
@@ -110,14 +130,14 @@ fun AppNavGraph(navController: NavHostController) {
                 )
             }
 
-            composable(Screen.Billing.route) {
+            paddedComposable(Screen.Billing.route) {
                 MainScaffold(navController) {
                     BillingScreen(navController)
                 }
             }
 
             // Profile: timings & availability + business details.
-            composable(
+            paddedComposable(
                 route = Screen.Profile.route,
                 arguments = listOf(navArgument("businessId") { type = NavType.StringType })
             ) { backStackEntry ->
@@ -131,7 +151,7 @@ fun AppNavGraph(navController: NavHostController) {
             }
 
             // Edit menu sessions + weekly off (opened from Profile).
-            composable(
+            paddedComposable(
                 route = Screen.RestaurantTimings.route,
                 arguments = listOf(navArgument("businessId") { type = NavType.StringType })
             ) { backStackEntry ->
